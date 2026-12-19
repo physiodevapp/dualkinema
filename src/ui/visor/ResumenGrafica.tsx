@@ -13,7 +13,9 @@ interface Props {
 
 /**
  * Máximo, mínimo y huecos de la serie del ángulo, bajo la gráfica. Una medida no válida no da el máximo ni el mínimo:
- * dice por qué (Kinema 1B, paso 3). Un extremo junto a un hueco se marca como no válido.
+ * dice por qué (Kinema 1B, paso 3). Un extremo junto a un hueco, o en el borde del vídeo con el ángulo aún cambiando, se
+ * marca como no válido. Los espacios entre partes van fuera de los `whitespace-nowrap`: si no, la línea no se puede partir,
+ * se sale del panel y tapa lo de al lado.
  */
 export default function ResumenGrafica({ resumen, instantesInterpolados, validez }: Props) {
   const noValido = (
@@ -42,16 +44,20 @@ export default function ResumenGrafica({ resumen, instantesInterpolados, validez
             </>
           )}
           {resumen.huecos > 0 && (
-            <span className="whitespace-nowrap text-red-300">
+            <>
               {' '}
-              · {resumen.huecos} sin valor <InfoGlosario id="huecos" tema="los huecos (sin valor)" className="-my-1.5 align-middle" />
-            </span>
+              <span className="whitespace-nowrap text-red-300">
+                · {resumen.huecos} sin valor <InfoGlosario id="huecos" tema="los huecos (sin valor)" className="-my-1.5 align-middle" />
+              </span>
+            </>
           )}
           {instantesInterpolados > 0 && (
-            <span className="whitespace-nowrap text-interpolado">
+            <>
               {' '}
-              · {instantesInterpolados} interpolados <InfoGlosario id="interpolado" tema="lo interpolado" className="-my-1.5 align-middle" />
-            </span>
+              <span className="whitespace-nowrap text-interpolado">
+                · {instantesInterpolados} interpolados <InfoGlosario id="interpolado" tema="lo interpolado" className="-my-1.5 align-middle" />
+              </span>
+            </>
           )}
         </>
       ) : (

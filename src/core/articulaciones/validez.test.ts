@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { fpsMedianos, textoMotivo, textoValidez, validarAngulo, validarMarcha } from './validez'
+import { BORDE_CAMBIO_MAXIMO, fpsMedianos, textoMotivo, textoValidez, validarAngulo, validarMarcha } from './validez'
 
 /** `n` frames a `fps`. */
 const tiempos = (n: number, fps = 30) => Array.from({ length: n }, (_, i) => i / fps)
 /** Una sentadilla: 0 → 90 → 0 grados en `n` frames. */
 const sentadilla = (n: number) => Array.from({ length: n }, (_, i) => 45 * (1 - Math.cos((2 * Math.PI * i) / (n - 1))))
+/** La misma sentadilla, de pie y quieta 10 frames (0,33 s a 30 fps) antes y después: el mínimo, en el borde, vale. */
+const quieta = (n: number) => [...Array<number>(10).fill(0), ...sentadilla(n), ...Array<number>(10).fill(0)]
 const sin = (v: number[], desde: number, hasta: number) => v.map((x, i) => (i >= desde && i < hasta ? NaN : x))
 
 describe('validez de un ángulo (Kinema 1B, paso 3)', () => {
   it('completa, a 30 fps y 3 s: válida, con los extremos válidos', () => {
-    const v = validarAngulo(sentadilla(91), tiempos(91), null)
+    const v = validarAngulo(quieta(71), tiempos(91), null)
     expect(v.valida).toBe(true)
     expect(v.motivos).toEqual([])
-    expect(v.max).toEqual({ t: tiempos(91)[45], junto: false })
+    expect(v.max).toEqual({ t: tiempos(91)[45], junto: false, causa: null })
     expect(v.min?.junto).toBe(false)
     expect(v.irA).toBeNull()
     expect(textoValidez(v)).toBe('válida')
@@ -70,9 +72,10 @@ describe('validez de un ángulo (Kinema 1B, paso 3)', () => {
 
   it('un extremo junto a un hueco no es válido (y se va al frame sin ángulo); la medida sigue siendo válida', () => {
     // El máximo verdadero (frame 45) cae en el hueco: el que queda está pegado a él.
-    const v = validarAngulo(sin(sentadilla(91), 43, 48), tiempos(91), null)
+    const v = validarAngulo(sin(quieta(71), 43, 48), tiempos(91), null)
     expect(v.valida).toBe(true)
     expect(v.max?.junto).toBe(true)
+    expect(v.max?.causa).toBe('hueco')
     expect(v.min?.junto).toBe(false)
     expect(v.irA).not.toBeNull()
     expect(textoValidez(v)).toBe('válida, salvo el máximo (junto a un hueco o a lo no seguido)')
@@ -80,13 +83,41 @@ describe('validez de un ángulo (Kinema 1B, paso 3)', () => {
 
   it('seguimiento parado a mitad de la bajada: el máximo, en el último frame seguido, no es válido', () => {
     const v = validarAngulo(sin(sentadilla(91), 40, 91), tiempos(91), null)
-    expect(v.max).toEqual({ t: tiempos(91)[39], junto: true })
+    expect(v.max).toEqual({ t: tiempos(91)[39], junto: true, causa: 'hueco' })
   })
 
-  it('un extremo en el primer o el último frame del vídeo es válido', () => {
+  it('un extremo en el primer o el último frame del vídeo vale si el ángulo está quieto ahí (≤ 2° en 0,2 s)', () => {
+    const v = validarAngulo(quieta(71), tiempos(91), null)
+    expect(v.min).toEqual({ t: 0, junto: false, causa: null })
+    // Justo en el límite: 2° en los 6 frames (0,2 s) pegados al borde.
+    const limite = [...Array.from({ length: 7 }, (_, i) => (BORDE_CAMBIO_MAXIMO * i) / 6), ...Array<number>(40).fill(30)]
+    expect(validarAngulo(limite, tiempos(47), null).min?.causa).toBeNull()
+  })
+
+  it('un extremo en el borde con el ángulo aún cambiando no es válido: el de verdad puede estar fuera del vídeo', () => {
+    // El vídeo empieza y acaba con la rodilla moviéndose (sin quedarse quieta): el mínimo, en el primer frame, no vale.
     const v = validarAngulo(sentadilla(90), tiempos(90), null)
-    expect(v.min?.t).toBe(0)
-    expect(v.min?.junto).toBe(false)
+    expect(v.valida).toBe(true)
+    expect(v.min).toEqual({ t: 0, junto: true, causa: 'borde' })
+    expect(v.max?.causa).toBeNull()
+    // No hay hueco adonde ir: se repite la toma o no se usa ese valor.
+    expect(v.irA).toBeNull()
+    expect(textoValidez(v)).toBe('válida, salvo el mínimo (en el borde del vídeo, con el ángulo aún cambiando)')
+    // Cortado en plena subida: el máximo, en el último frame, tampoco vale.
+    const subida = validarAngulo(sentadilla(91).slice(0, 40), tiempos(40), null)
+    expect(subida.max).toEqual({ t: tiempos(40)[39], junto: true, causa: 'borde' })
+  })
+
+  it('un frame sin ángulo en la ventana del borde no deja confirmar que esté quieto', () => {
+    const v = validarAngulo(sin(quieta(71), 3, 4), tiempos(91), null)
+    expect(v.min?.causa).toBe('borde')
+  })
+
+  it('con un extremo junto a un hueco y otro en el borde, el CSV dice los dos', () => {
+    const v = validarAngulo(sin(sentadilla(91), 43, 48), tiempos(91), null)
+    expect(textoValidez(v)).toBe(
+      'válida, salvo el máximo (junto a un hueco o a lo no seguido); el mínimo (en el borde del vídeo, con el ángulo aún cambiando)',
+    )
   })
 
   it('fps medianos: no los cambian unos pocos frames perdidos', () => {

@@ -21,7 +21,8 @@ interface Props {
 /**
  * Una medida que no se puede dar por válida (Kinema 1B, paso 3): el motivo y qué hacer. «Ir al hueco» para corregirlo a
  * mano (al corregirlo, deja de salir), «Repetir la toma» o «Descartar» la sesión (pide confirmación). Con la medida
- * válida pero un extremo junto a un hueco, solo lo dice y lleva al hueco. Sin nada de eso, no sale.
+ * válida pero un extremo no válido (junto a un hueco, o en el borde del vídeo con el ángulo aún cambiando), solo lo dice y,
+ * si es un hueco, lleva a él. Sin nada de eso, no sale.
  */
 export default function AvisoValidez({ validez, que, onIr, onRepetir, onDescartar, deshabilitado = false, testid = 'aviso-validez' }: Props) {
   const [confirmar, setConfirmar] = useState(false)
@@ -42,7 +43,17 @@ export default function AvisoValidez({ validez, que, onIr, onRepetir, onDescarta
           ))}
         </ul>
       ) : (
-        <p className="text-texto">Está junto a un frame sin ángulo: el de verdad puede estar en el hueco. Corrígelo a mano o no uses ese valor.</p>
+        <>
+          {[validez.max, validez.min].some((e) => e?.causa === 'hueco') && (
+            <p className="text-texto">Junto a un frame sin ángulo: el de verdad puede estar en el hueco. Corrígelo a mano o no uses ese valor.</p>
+          )}
+          {[validez.max, validez.min].some((e) => e?.causa === 'borde') && (
+            <p className="text-texto" data-testid="extremo-borde">
+              En el borde del vídeo, con el ángulo aún cambiando: el de verdad puede estar antes o después de la grabación. No uses ese
+              valor o repite la toma empezando y acabando quieto.
+            </p>
+          )}
+        </>
       )}
       <div className="flex flex-wrap gap-2">
         {validez.irA !== null && (
