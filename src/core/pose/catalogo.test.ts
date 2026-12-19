@@ -260,7 +260,7 @@ describe('catálogo sin marcadores', () => {
         expect(a.plano).toBe(o.plano)
         for (const id of marcadoresDeArticulacion(a)) expect(ids.has(id)).toBe(true)
       }
-      const vista = modeloDeVista(modelo, [...ids], o)
+      const vista = modeloDeVista(modelo, [...ids], o, 'der')
       expect(vista.articulaciones).toHaveLength(modelo.articulaciones.length)
     }
   })
@@ -349,26 +349,26 @@ describe('conPose: el modelo de la sesión con lo sin marcadores', () => {
   it('una vista de frente sin marcadores mide las dos rodillas, la cadera de cada lado, la pelvis y el tronco', () => {
     const m = conPose(base, 'der')
     const o: OrientacionVista = { plano: 'frontal', ve: 'delante' }
-    const sin = marcadoresParaVista(m, o, (a) => fuenteDe(a) === 'sinMarcadores')
+    const sin = marcadoresParaVista(m, o, 'der', (a) => fuenteDe(a) === 'sinMarcadores')
     expect(sin).toContain(idMedio('hombro'))
-    const vista = modeloDeVista(m, [...PUNTOS_POSE.map((p) => p.id), idMedio('hombro'), idMedio('cadera')], o)
+    const vista = modeloDeVista(m, [...PUNTOS_POSE.map((p) => p.id), idMedio('hombro'), idMedio('cadera')], o, 'der')
     expect(vista.articulaciones.filter((a) => a.plano === 'frontal').map((a) => a.id)).toEqual(articulacionesPoseFrontales('der').map((a) => a.id))
     // La de frente con gomets sigue los suyos y mide con ellos el FPPA.
-    const gomets = marcadoresParaVista(m, o, (a) => fuenteDe(a) === 'gomets')
-    expect(modeloDeVista(m, gomets, o).articulaciones.map((a) => a.id)).toEqual(['rodilla_frontal_der'])
+    const gomets = marcadoresParaVista(m, o, 'der', (a) => fuenteDe(a) === 'gomets')
+    expect(modeloDeVista(m, gomets, o, 'der').articulaciones.map((a) => a.id)).toEqual(['rodilla_frontal_der'])
   })
 
   it('una vista con gomets sigue los suyos y mide con gomets; una sin marcadores, los puntos del modelo', () => {
     const m = conPose(base, 'der')
     const o: OrientacionVista = { plano: 'sagital', mira: 'derecha' }
-    const gomets = marcadoresParaVista(m, o, (a) => fuenteDe(a) === 'gomets')
+    const gomets = marcadoresParaVista(m, o, 'der', (a) => fuenteDe(a) === 'gomets')
     expect(gomets).toEqual(modeloRodilla3('der').marcadores.map((mk) => mk.id))
-    expect(modeloDeVista(m, gomets, o).articulaciones.map((a) => a.id)).toEqual(['rodilla_sagital_der'])
-    const sin = marcadoresParaVista(m, o, (a) => fuenteDe(a) === 'sinMarcadores')
+    expect(modeloDeVista(m, gomets, o, 'der').articulaciones.map((a) => a.id)).toEqual(['rodilla_sagital_der'])
+    const sin = marcadoresParaVista(m, o, 'der', (a) => fuenteDe(a) === 'sinMarcadores')
     expect(sin.every(esIdPose)).toBe(true)
-    expect(modeloDeVista(m, PUNTOS_POSE.map((p) => p.id), o).articulaciones[0]!.id).toBe('pose_rodilla_sagital_der')
+    expect(modeloDeVista(m, PUNTOS_POSE.map((p) => p.id), o, 'der').articulaciones[0]!.id).toBe('pose_rodilla_sagital_der')
     // Con los dos, mandan los gomets (D5): su articulación va primero.
-    expect(modeloDeVista(m, [...gomets, ...PUNTOS_POSE.map((p) => p.id)], o).articulaciones[0]!.id).toBe('rodilla_sagital_der')
+    expect(modeloDeVista(m, [...gomets, ...PUNTOS_POSE.map((p) => p.id)], o, 'der').articulaciones[0]!.id).toBe('rodilla_sagital_der')
   })
 })
 

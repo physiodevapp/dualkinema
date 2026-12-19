@@ -9,6 +9,7 @@ import type { OrientacionVista } from '../../core/geometria/canonico'
 import type { Sincronia } from '../../core/modelo/tipos'
 import type { VideoAbierto } from '../../media/video'
 import type { Lado } from '../../core/articulaciones/catalogo'
+import { ladoDeLaVista } from '../../core/articulaciones/modeloVista'
 import { COLORES_MARCADOR, nombreCorto } from '../marcadores'
 import PanelGrafica from './PanelGrafica'
 import MiniGrafica from './MiniGrafica'
@@ -121,6 +122,8 @@ interface Props {
 export default function CuerpoVisor({ vistas, activa, sesion, modelo, lado, recuperada, sinGuardar, pestana, onPestana: setPestana, fuera, registrarVistas, sincronizarVistas, enlazarCursor, onSincronia, revSinc, ajustes, onCambiarAjustes: cambiarAjustes, revAjustes, calibracion3d, estatura, onCalibracion3d, rev3d, inicial3d, onElegirVista, onAnadirVista, onRepetir, onDescartar }: Props) {
   const activaViva = vistas[activa]!
   const orientacion = activaViva.orientacion
+  // La pierna de la vista activa: de perfil, la que ve su cámara (Kinema 1B); de frente, la de la sesión.
+  const ladoActiva = ladoDeLaVista(orientacion, lado)
   // La articulación que se mira en la vista activa (fase 5: la elegida en «Análisis»).
   const articulacion = activaViva.articulacion
 
@@ -978,7 +981,7 @@ export default function CuerpoVisor({ vistas, activa, sesion, modelo, lado, recu
         >
           <PanelPestana id="marcar" activa={pestana === 'marcar'}>
             <PanelMarcar
-              lado={lado}
+              lado={ladoActiva}
               frontal={orientacion.plano === 'frontal'}
               marcadores={marcables}
               estadosMarcadores={estadosMarcadores}
@@ -1065,7 +1068,7 @@ export default function CuerpoVisor({ vistas, activa, sesion, modelo, lado, recu
               ajustes={ajustes}
               cero={cero}
               calibracion={calibracion}
-              lado={lado}
+              lado={ladoActiva}
               t={mostrado !== null ? (tabla.tiempos[mostrado] ?? null) : null}
               onIr={(tv) => buscarEnComun(tv + desfaseActiva)}
               nombreArchivo={info.nombre}

@@ -86,6 +86,7 @@ El detalle de cómo quedó cada pieza (y por qué) está en `docs/plan-fase-1.md
 - La caché de frames funciona porque el `CanvasSink` del visor no usa `poolSize` (un canvas nuevo por frame): no añadírselo.
 
 **Seguimiento y marcado** (fase 1 §6, fase 2 §5)
+- **Cada vista de perfil mide su pierna, la que ve su cámara** (Kinema 1B, decisión del usuario del 19-12-2026): el modelo de la sesión lleva lo de perfil de las dos piernas (`conRodillaSagital` y `conPose` con cada lado, al final para no cambiar el orden de lo guardado) y `marcadoresParaVista` y `modeloDeVista` se quedan con lo de su lado (`ladoDeLaVista`; de frente, el de la referencia). Con dos perfiles, uno en cada flanco, A y B miden piernas distintas: la comparación 2D las rotula cada una con su lado y no las combina; el 3D no usa los gomets (solo los puntos del modelo, que ya llevan su lado). Una B guardada antes con los gomets de la pierna de A, si con su pierna no puede calcular nada, se queda con lo que se pueda calcular (como antes).
 - Un marcador perdido tiene posición NaN y calidad 0: el seguidor nunca inventa ni interpola. Dos marcadores en la misma mancha quedan los dos sin posición.
 - «Colocar a ojo» (interruptor del vídeo grande y de «Marcar»): cada toque deja el marcador donde se suelta el dedo, sin buscar el gomet, y queda a mano.
 - Lo marcado a mano no se sobrescribe al seguir y es un **ancla**: «Seguir desde aquí» se lo manda al worker, que toma esa posición como cierta y vuelve a aprender el gomet.

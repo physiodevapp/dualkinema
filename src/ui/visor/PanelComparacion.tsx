@@ -32,7 +32,7 @@ interface Props {
   readonly instante: number | null
   /** Se toca o arrastra una gráfica: instante común pedido. */
   readonly onBuscar: (tComun: number) => void
-  /** Un móvil en cada flanco (para el 3D): ninguna de las dos ve la pierna de perfil puro; se avisa. */
+  /** Un móvil en cada flanco: cada vista mide su pierna (Kinema 1B), y en diagonal (para el 3D) ninguna la ve de perfil puro; se avisa. */
   readonly enFlancos?: boolean
 }
 
@@ -126,8 +126,8 @@ export default function PanelComparacion({ vistas, indices, desde, hasta, instan
 
       {enFlancos && (
         <p className="rounded-md border border-acento/40 px-2 py-1.5 text-xs text-texto-2" data-testid="aviso-flancos-2d">
-          Un móvil en cada flanco: cada vista mide en 2D la misma pierna vista en diagonal, así que sus ángulos no coinciden (son proyecciones). La
-          medida buena es la 3D, con las dos piernas: «Análisis» → «Ángulos en 3D».
+          Un móvil en cada flanco: cada vista mide en 2D su pierna, la que ve su cámara (A y B no son la misma articulación). Con los móviles en
+          diagonal, para el 3D, además son proyecciones: la medida buena es la 3D, con las dos piernas: «Análisis» → «Ángulos en 3D».
         </p>
       )}
 
