@@ -41,8 +41,11 @@ const TEXTO_METODO = {
   reloj: 'Por el reloj común',
 } as const
 
-/** Precisión del audio (s): una muestra de la envolvente. No incluye el retardo entre audio e imagen de cada móvil. */
-const INCERTIDUMBRE_AUDIO = 1 / TASA_ENVOLVENTE
+/**
+ * Resolución del audio: un paso de la envolvente (1/TASA_ENVOLVENTE s). Es nominal, no un error calculado para cada archivo
+ * (Kinema 1B: antes se mostraba como «± 0,5 ms»). No incluye el retardo entre audio e imagen de cada móvil.
+ */
+const RESOLUCION_AUDIO = `1/${TASA_ENVOLVENTE} s`
 
 /** Lo que falta para usar el audio de A o de B, en una frase. */
 function textoFalta(f: FaltaAudio): string {
@@ -128,9 +131,9 @@ export default function SincronizarVistas({ referencia, vista, onSincronia, marc
         {s.metodo === 'audio' && (
           <>
             <dt className="text-texto-2">
-              Precisión <InfoGlosario id="sincronia-audio" tema="la sincronía por audio y lo que no sabe" className="-my-1.5 align-middle" />
+              Resolución <InfoGlosario id="sincronia-audio" tema="la sincronía por audio y lo que no sabe" className="-my-1.5 align-middle" />
             </dt>
-            <dd data-testid="incertidumbre-sincronia">± {fmt(INCERTIDUMBRE_AUDIO * 1000, 1)} ms del audio</dd>
+            <dd data-testid="incertidumbre-sincronia">{RESOLUCION_AUDIO} del audio</dd>
           </>
         )}
         {(s.metodo === 'pitido' || s.metodo === 'reloj') && precision !== null && (
@@ -146,7 +149,7 @@ export default function SincronizarVistas({ referencia, vista, onSincronia, marc
       </dl>
       {(s.metodo === 'audio' || s.metodo === 'pitido') && (
         <p className="text-xs text-texto-2">
-          La precisión es la del audio: no incluye el retardo entre el sonido y la imagen de cada móvil. {!s.evento && 'Compruébalo con un evento visual.'}
+          {s.metodo === 'audio' ? 'La resolución es la del audio' : 'La precisión es la del audio'}: no incluye el retardo entre el sonido y la imagen de cada móvil. {!s.evento && 'Compruébalo con un evento visual.'}
         </p>
       )}
 

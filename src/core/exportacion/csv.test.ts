@@ -234,13 +234,13 @@ describe('construirCsv con varias vistas: tiempo común', () => {
     expect(l).toContain('ajustada +40 ms a mano sobre lo que dio el método')
   })
 
-  it('por audio: la calidad y la precisión del audio, y no hay comprobación sin evento', () => {
+  it('por audio: la calidad y la resolución del audio, y no hay comprobación sin evento', () => {
     const x = { referencia: false, desfaseS: 0.456, sincronia: { metodo: 'audio', audio: { calidad: 7.7, desfase: 0.456 } }, incertidumbreEventoS: 0.0333 } as const
     const l = linea(x)!
     expect(l).toContain('desfase 0,456 s')
     expect(l).toContain('método: audio')
     expect(l).toContain('calidad del pico 7,7')
-    expect(l).toContain('precisión del audio ±0,5 ms (no incluye el retardo entre sonido e imagen de cada móvil)')
+    expect(l).toContain('resolución del audio 1/2000 s (no incluye el retardo entre sonido e imagen de cada móvil)')
     expect(l).not.toContain('evento en')
     expect(l).not.toContain('ajustada')
     expect(linea(x, '# sincronización: comprobación;')).toBeUndefined()
