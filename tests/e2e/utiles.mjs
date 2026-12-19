@@ -1,5 +1,6 @@
 // Utilidades de las pruebas en navegador: servidor, navegador y gestos sobre la app.
 import { spawn } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 
 export const PUERTO = Number(process.env.E2E_PUERTO ?? 4173)
@@ -83,14 +84,49 @@ export async function servirRele() {
 export const lanzarNavegador = () => chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: argsGc })
 
 /**
- * Como `lanzarNavegador`, con cámara y micrófono falsos (Chromium genera una imagen en movimiento y un pitido) y los
- * permisos concedidos sin preguntar: para el laboratorio de grabación y lo que se construya sobre él.
+ * Como `lanzarNavegador`, con cámara y micrófono falsos (Chromium genera una imagen en movimiento y un pitido cada
+ * 0,5 s) y los permisos concedidos sin preguntar: para el laboratorio de grabación y lo que se construya sobre él.
+ * Con `audio` (un WAV, p. ej. de `wavRuido`), el micrófono falso da ese archivo en bucle en lugar del pitido.
  */
-export const lanzarNavegadorConCamaraFalsa = () =>
+export const lanzarNavegadorConCamaraFalsa = ({ audio } = {}) =>
   chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
-    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...argsGc],
+    args: [
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+      ...(audio ? [`--use-file-for-fake-audio-capture=${audio}`] : []),
+      ...argsGc,
+    ],
   })
+
+/**
+ * Escribe en `ruta` un WAV de `segundos` de ruido flojo (48 kHz, mono, 16 bits, semilla fija). El pitido del micrófono
+ * falso de Chromium (cada 0,5 s) se parece a veces a la secuencia de la fase 4 (calidad hasta ~60 en un 5 % de las
+ * posiciones, medido el 19-12-2026) y, como los dos turnos de pitido van a 1,0 y 2,5 s, si casa uno casa el otro: la
+ * prueba que espera «no se oye bien» fallaba de vez en cuando. Con este ruido la calidad no pasa de 1.
+ */
+export function wavRuido(ruta, segundos = 10) {
+  const tasa = 48000
+  const n = tasa * segundos
+  const b = Buffer.alloc(44 + n * 2)
+  b.write('RIFF', 0)
+  b.writeUInt32LE(36 + n * 2, 4)
+  b.write('WAVEfmt ', 8)
+  b.writeUInt32LE(16, 16)
+  b.writeUInt16LE(1, 20) // PCM
+  b.writeUInt16LE(1, 22) // mono
+  b.writeUInt32LE(tasa, 24)
+  b.writeUInt32LE(tasa * 2, 28)
+  b.writeUInt16LE(2, 32)
+  b.writeUInt16LE(16, 34)
+  b.write('data', 36)
+  b.writeUInt32LE(n * 2, 40)
+  let semilla = 12345
+  const azar = () => ((semilla = (semilla * 1103515245 + 12345) >>> 0) / 4294967296 - 0.5)
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(32767 * 0.02 * (azar() + azar() + azar())), 44 + i * 2)
+  writeFileSync(ruta, b)
+  return ruta
+}
 
 /**
  * Abre la app con un ancho de escritorio (1280) o, con `ancho` por debajo de 800, como un móvil: las pruebas de
