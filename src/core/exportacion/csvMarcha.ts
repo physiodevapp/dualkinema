@@ -6,6 +6,7 @@
 import type { AnalisisMarcha } from '../marcha/analisis'
 import { PUNTOS_CICLO } from '../marcha/ciclos'
 import { BOM, celda, ESTILOS, numero, type FormatoCsv } from './csv'
+import { FILA_AVISO_CSV } from './aviso'
 
 export interface DatosCsvMarcha {
   readonly archivo: string
@@ -26,6 +27,7 @@ export function construirCsvMarcha(d: DatosCsvMarcha, formato: FormatoCsv = 'es'
   const p = a.parametros
   const usados = a.ciclos.filter((c) => !c.descarte && !c.excluido && c.curva)
   const cab: [string, string][] = [
+    FILA_AVISO_CSV,
     ['dualkinema', 'ciclos de marcha'],
     ['exportado', d.exportado],
     ['archivo', d.archivo],

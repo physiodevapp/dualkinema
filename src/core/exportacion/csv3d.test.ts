@@ -29,7 +29,8 @@ describe('CSV del 3D', () => {
   it('una fila por frame, ángulos con su relativo y coordenadas en metros; sin valor, celda vacía', () => {
     const texto = construirCsv3D({ tr, calibracion: cal, angulos: [{ art, serie: [{ t: 0, valor: 12.5, interpolado: false }, { t: 0.5, valor: NaN, interpolado: false }], cero: 2.5 }], puntos: ['pose_cadera_izq'], corteHz: 6, sincronia: 'pitido' })
     const lineas = texto.replace(/^\uFEFF/, '').trim().split('\r\n')
-    expect(lineas[0]).toBe('# dualkinema;3D calibrado con la persona')
+    expect(lineas[0]).toBe('# aviso;Ángulos estimados, sin validación clínica')
+    expect(lineas[1]).toBe('# dualkinema;3D calibrado con la persona')
     expect(lineas.some((l) => l.startsWith(`# ${art.id};`) && l.includes('cero 2,50°'))).toBe(true)
     const i = lineas.findIndex((l) => l.startsWith('t_comun_s'))
     expect(lineas[i]).toBe(`t_comun_s;frame;${art.id}_grados;${art.id}_relativo_grados;pose_cadera_izq_x_m;pose_cadera_izq_y_m;pose_cadera_izq_z_m`)

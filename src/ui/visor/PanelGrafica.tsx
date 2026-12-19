@@ -252,6 +252,7 @@ export default function PanelGrafica({ tiempos, indice, onBuscar, titulo, positi
               alto={ampliada ? 'llenar' : 130}
               etiqueta="Gráfica de la longitud de los segmentos en el tiempo"
               testid="grafica-segmentos"
+              aviso={false}
             />
           </div>
           {!ampliada && (

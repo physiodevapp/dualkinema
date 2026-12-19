@@ -2046,6 +2046,9 @@ describe('pestañas de herramientas', () => {
 })
 
 /** Lee un CSV exportado: cabecera «# clave;valor», nombres de columna y filas. */
+/** El aviso clínico de Kinema 1B (`core/exportacion/aviso.ts`): junto a cada resultado con ángulos y en cada salida. */
+const AVISO_CLINICO = 'Ángulos estimados, sin validación clínica'
+
 function leerCsv(texto, sep = ';') {
   const lineas = texto.replace(/^\uFEFF/, '').split('\r\n').filter((l) => l !== '')
   const cabecera = lineas.filter((l) => l.startsWith('# '))
@@ -2074,6 +2077,9 @@ describe('exportación CSV', () => {
       const sin = await descargar()
       assert.match(sin.nombre, /\.csv$/)
       const a = leerCsv(sin.texto)
+      // El aviso clínico (Kinema 1B): la primera línea del archivo, y arriba de «Análisis».
+      assert.equal(sin.texto.replace(/^\uFEFF/, '').split('\r\n')[0], `# aviso;${AVISO_CLINICO}`)
+      assert.match(await p.getByTestId('aviso-clinico').innerText(), new RegExp(`^${AVISO_CLINICO}`))
       assert.equal(a.filas.length, verdad.length)
       assert.ok(a.cabecera.some((l) => l.startsWith('# escala;sin escala')))
       assert.ok(a.columnas.some((c) => c.endsWith('_velocidad_px_s')))
@@ -4128,6 +4134,11 @@ describe('sin marcadores: detectar el cuerpo (fase 5, paso 3)', () => {
     }
     assert.match(await p.getByTestId('deteccion-hecha').innerText(), /full · GPU · persona en 115 frames/)
     assert.equal(await p.getByRole('button', { name: 'Seguir desde aquí' }).count(), 0)
+    // Al reabrir sigue el aviso clínico: dentro de la gráfica del ángulo (la grande o la pequeña del móvil) y arriba de «Análisis».
+    assert.equal(await p.locator('[data-testid="aviso-grafica-angulo"]:visible, [data-testid="aviso-minigrafica"]:visible').first().innerText(), AVISO_CLINICO)
+    await abrirPestana(p, 'analisis')
+    assert.ok(await p.getByTestId('aviso-clinico').isVisible())
+    assert.match(await p.getByTestId('aviso-clinico').innerText(), new RegExp(`^${AVISO_CLINICO}`))
   })
 
   it('la articulación que se mira se guarda con la vista', async () => {
@@ -4313,7 +4324,9 @@ describe('sin marcadores en una vista con gomets (fase 5, paso 3)', () => {
       const copiar = comparacion.getByRole('button', { name: /Copiar el informe|Copiado/ })
       await copiar.click()
       await comparacion.getByRole('button', { name: 'Copiado' }).waitFor()
-      assert.match(await p.evaluate(() => navigator.clipboard.readText()), /Relativo al cero de cada una \(tramo 0,000–/)
+      const copiado = await p.evaluate(() => navigator.clipboard.readText())
+      assert.match(copiado, /Relativo al cero de cada una \(tramo 0,000–/)
+      assert.equal(copiado.split('\n')[0], AVISO_CLINICO, 'el informe copiado empieza por el aviso clínico')
       await comparacion.getByRole('button', { name: 'Copiar el informe' }).waitFor({ timeout: 5000 })
       // La fuente: por defecto los gomets; «Sin marcadores» mide con los puntos del modelo (casi lo mismo aquí).
       const fuente = p.getByRole('radiogroup', { name: 'Fuente' })

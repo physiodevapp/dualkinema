@@ -36,6 +36,7 @@ describe('mediana', () => {
 describe('textoInforme', () => {
   it('lleva la detección, la visibilidad de la pierna de la cámara y la comparación a pelo y relativa al cero', () => {
     const t = textoInforme(base)
+    expect(t.split('\n')[0]).toBe('Ángulos estimados, sin validación clínica')
     expect(t).toContain('@mediapipe/tasks-vision 1.1.0, Pose Landmarker full · GPU · persona en 270 de 300 frames (90 %) · piernas corregidas en 5 frames, dudosas en 0')
     expect(t).toContain('1080×1920, 10,0 s, 300 frames, 30,0 fps medianos; filtro 6,0 Hz')
     expect(t).toContain('cadera 0,90 (90 % ≥ 0,5)')

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import uPlot from 'uplot'
 import 'uplot/dist/uPlot.min.css'
+import { AVISO_CLINICO } from '../../core/exportacion/aviso'
 import { rangoY } from '../../core/graficas/rango'
 
 /** Token de color de `src/styles.css` (`--color-<token>`). */
@@ -47,6 +48,11 @@ interface Props {
   testid: string
   /** El usuario toca o arrastra la gráfica: instante pedido. */
   onBuscar: (t: number) => void
+  /**
+   * Rótulo «Ángulos estimados, sin validación clínica» dentro de la gráfica (Kinema 1B), arriba a la derecha: no ocupa
+   * sitio ni recoge los toques. Sí por defecto; no en lo que no sale de un ángulo (la longitud de los segmentos).
+   */
+  aviso?: boolean
 }
 
 /** Índice de `xs` (ascendente) cuyo valor es exactamente `t`, o null si no hay ninguno. */
@@ -72,7 +78,7 @@ const color = (token: TokenColor) => getComputedStyle(document.documentElement).
  * frame actual y, tocando o arrastrando la gráfica, el vídeo salta a ese
  * instante. El gesto vertical sigue desplazando la página.
  */
-export default function GraficaTiempo({ xs, series, desde, hasta, indice, instante, unidad, altoMinimo, banda, alto, etiqueta, testid, onBuscar }: Props) {
+export default function GraficaTiempo({ xs, series, desde, hasta, indice, instante, unidad, altoMinimo, banda, alto, etiqueta, testid, onBuscar, aviso = true }: Props) {
   const contenedor = useRef<HTMLDivElement>(null)
   const grafica = useRef<uPlot | null>(null)
   const cursor = useRef<() => void>(() => {})
@@ -250,7 +256,7 @@ export default function GraficaTiempo({ xs, series, desde, hasta, indice, instan
     cursor.current()
   }, [indice, instante])
 
-  return (
+  const grafico = (
     <div
       ref={contenedor}
       data-testid={testid}
@@ -258,5 +264,18 @@ export default function GraficaTiempo({ xs, series, desde, hasta, indice, instan
       role="img"
       aria-label={etiqueta}
     />
+  )
+  if (!aviso) return grafico
+  // El envoltorio ocupa lo mismo que la gráfica sola: con «llenar», todo su contenedor; si no, el alto de la gráfica.
+  return (
+    <div className={alto === 'llenar' ? 'absolute inset-0' : 'relative w-full'}>
+      {grafico}
+      <span
+        className="pointer-events-none absolute top-1 right-1 rounded bg-panel/80 px-1 text-[11px] leading-4 text-texto-2"
+        data-testid={`aviso-${testid}`}
+      >
+        {AVISO_CLINICO}
+      </span>
+    </div>
   )
 }

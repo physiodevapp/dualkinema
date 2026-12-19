@@ -37,6 +37,7 @@ import ResumenGrafica from './ResumenGrafica'
 import DatosVideo from './DatosVideo'
 import PanelMarcar from './PanelMarcar'
 import PanelAnalisis from './PanelAnalisis'
+import AvisoClinico from './AvisoClinico'
 import PanelMarcha from './PanelMarcha'
 import PanelCervical from './PanelCervical'
 import BarraPosicion, { ANCHO_COLUMNA_APAISADA } from './BarraPosicion'
@@ -1002,6 +1003,7 @@ export default function CuerpoVisor({ vistas, activa, sesion, modelo, lado, recu
           </PanelPestana>
 
           <PanelPestana id="analisis" activa={pestana === 'analisis'}>
+            <AvisoClinico />
             <PanelAnalisis
               ajustes={ajustes}
               onCambiarAjustes={cambiarAjustes}

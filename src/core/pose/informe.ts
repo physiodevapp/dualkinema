@@ -10,6 +10,7 @@ import type { TramoEstatico } from '../articulaciones/cero'
 import type { DeteccionPose, IdMarcador, Muestra2D } from '../modelo/tipos'
 import type { Comparacion, ComparacionFuentes } from './comparar'
 import { idPose, type ParteCuerpo } from './puntos'
+import { AVISO_CLINICO } from '../exportacion/aviso'
 
 export interface DatosInforme {
   readonly deteccion: DeteccionPose | null
@@ -53,6 +54,7 @@ function lineasComparacion(c: Comparacion): string[] {
 
 export function textoInforme(d: DatosInforme): string {
   const l: string[] = []
+  l.push(AVISO_CLINICO)
   l.push('dualkinema · sin marcadores frente a gomets (fase 5)')
   const det = d.deteccion
   l.push(

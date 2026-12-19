@@ -18,6 +18,7 @@ describe('CSV cervical', () => {
       'internacional',
     )
     const lineas = texto.trim().split('\r\n')
+    expect(lineas[0]).toBe('# aviso,"Ángulos estimados, sin validación clínica"')
     expect(lineas).toContain('# rango de rotación,izquierda  · derecha 60.0 · asimetría ')
     const datos = lineas.filter((l) => !l.startsWith('#'))
     expect(datos[0]).toBe('t_s,frame,rotacion_grados,flexion_grados,inclinacion_grados,calidad_cara')
