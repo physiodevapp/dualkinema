@@ -34,6 +34,9 @@ interface Props {
   estatura?: number | null
   /** Al recuperar: lo que se miraba en el 3D y el esqueleto ajustado. */
   inicial3d?: { readonly tresd: Ajustes3D | null; readonly esqueleto: EsqueletoGuardado | null }
+  /** Una medida no es válida (Kinema 1B, paso 3): repetir la toma, o descartar la sesión. */
+  onRepetir: () => void
+  onDescartar: () => void
 }
 
 interface PropsAnfitriones {
@@ -87,7 +90,7 @@ function Anfitriones({ entradas, acumuladas, modelo, filtro, avisoInicial, activ
  * vista activa con el cursor común y la pestaña abierta. `CuerpoVisor` pinta la vista activa y se ocupa de lo común
  * (reparto de la pantalla y guardado).
  */
-export default function Visor({ vistas, sesion, modelo: modeloGuardado, filtro, avisoInicial, onAnadirVista, pestanaInicial, calibracion3d: calibracionGuardada, estatura: estaturaGuardada, inicial3d }: Props) {
+export default function Visor({ vistas, sesion, modelo: modeloGuardado, filtro, avisoInicial, onAnadirVista, pestanaInicial, calibracion3d: calibracionGuardada, estatura: estaturaGuardada, inicial3d, onRepetir, onDescartar }: Props) {
   // Un único modelo por sesión con todos los marcadores (D4): la rodilla con 3 gomets en la pierna que ve la cámara de la
   // vista de referencia (lateral) y, para una vista de frente, sus 3 marcadores y el FPPA de esa rodilla. Cada vista sigue
   // los suyos (`modeloDeVista`). Una sesión recuperada parte del que se guardó con ella. Se fija al abrir, ya con lo de la
@@ -188,6 +191,8 @@ export default function Visor({ vistas, sesion, modelo: modeloGuardado, filtro, 
           inicial3d={inicial3d}
           onElegirVista={cursor.elegirActiva}
           onAnadirVista={onAnadirVista}
+          onRepetir={onRepetir}
+          onDescartar={onDescartar}
         />
       )}
     </Anfitriones>

@@ -19,6 +19,18 @@ export const ENTRADAS: readonly EntradaGlosario[] = [
     ],
   },
   {
+    id: 'validez',
+    titulo: 'Medida no válida',
+    texto: [
+      'La app no da por válida una medida si le faltan datos para leerla. Entonces no enseña el máximo ni el mínimo: dice el motivo, en el visor y en la fila «validez» del CSV. Los umbrales los decidió Edu el 19 de diciembre de 2026.',
+      'Toda la vista no es válida si la grabación se cortó antes de tiempo (la app lo guarda en el vídeo al grabar) o si el vídeo va a menos de 25 fps.',
+      'Cada ángulo, dentro de lo seguido (del primer al último frame con ángulo): tiene que durar al menos 1 s, tener ángulo en el 90 % de los frames o más (lo interpolado cuenta) y no tener ningún hueco de más de 0,5 s.',
+      'Un máximo o un mínimo pegado a un frame sin ángulo puede no ser el de verdad (el de verdad puede estar en el hueco): se marca «no válido», aunque el resto de la medida lo sea. Si cae en el primer o el último frame del vídeo, solo vale si el ángulo está quieto ahí (cambia 2° o menos en los 0,2 s pegados al borde): si aún cambia, el de verdad puede estar antes o después de la grabación. Por eso conviene empezar y acabar quieto. Decidido por Edu el 19 de diciembre de 2026.',
+      'En la marcha, además, hacen falta 3 ciclos válidos del pie para dar los parámetros.',
+      'Para arreglarlo: «Ir al hueco» y corregirlo a mano (al corregirlo, la medida vuelve a ser válida), «Repetir la toma» o «Descartar» la sesión. Que una medida sea válida no quiere decir que esté validada clínicamente (ver «Ángulos estimados, sin validación clínica»).',
+    ],
+  },
+  {
     id: 'angulo',
     titulo: 'Ángulo: sin cero y relativo',
     texto: [

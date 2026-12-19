@@ -38,6 +38,7 @@ import DatosVideo from './DatosVideo'
 import PanelMarcar from './PanelMarcar'
 import PanelAnalisis from './PanelAnalisis'
 import AvisoClinico from './AvisoClinico'
+import AvisoValidez from './AvisoValidez'
 import PanelMarcha from './PanelMarcha'
 import PanelCervical from './PanelCervical'
 import BarraPosicion, { ANCHO_COLUMNA_APAISADA } from './BarraPosicion'
@@ -112,9 +113,12 @@ interface Props {
   inicial3d?: { readonly tresd: Ajustes3D | null; readonly esqueleto: EsqueletoGuardado | null }
   onElegirVista: (id: string) => void
   onAnadirVista: (video: VideoAbierto, orientacion: OrientacionVista, fuente: Fuente) => void
+  /** Una medida no es válida (Kinema 1B, paso 3): repetir la toma, o descartar la sesión (se borra lo guardado). */
+  onRepetir: () => void
+  onDescartar: () => void
 }
 
-export default function CuerpoVisor({ vistas, activa, sesion, modelo, lado, recuperada, sinGuardar, pestana, onPestana: setPestana, fuera, registrarVistas, sincronizarVistas, enlazarCursor, onSincronia, revSinc, ajustes, onCambiarAjustes: cambiarAjustes, revAjustes, calibracion3d, estatura, onCalibracion3d, rev3d, inicial3d, onElegirVista, onAnadirVista }: Props) {
+export default function CuerpoVisor({ vistas, activa, sesion, modelo, lado, recuperada, sinGuardar, pestana, onPestana: setPestana, fuera, registrarVistas, sincronizarVistas, enlazarCursor, onSincronia, revSinc, ajustes, onCambiarAjustes: cambiarAjustes, revAjustes, calibracion3d, estatura, onCalibracion3d, rev3d, inicial3d, onElegirVista, onAnadirVista, onRepetir, onDescartar }: Props) {
   const activaViva = vistas[activa]!
   const orientacion = activaViva.orientacion
   // La articulación que se mira en la vista activa (fase 5: la elegida en «Análisis»).
@@ -187,6 +191,7 @@ export default function CuerpoVisor({ vistas, activa, sesion, modelo, lado, recu
     constancia,
     seriesSegmentos,
     instantesInterpolados,
+    validez,
     empezarEscala,
     rellenarHuecosCortos,
     quitarInterpolados,
@@ -344,7 +349,15 @@ export default function CuerpoVisor({ vistas, activa, sesion, modelo, lado, recu
   // Pestañas de herramientas. Un punto en el nombre avisa de lo que pide atención aunque no se vea.
   const pestanasVisor = [
     { id: 'marcar', nombre: 'Marcar', aviso: (resumen.huecos > 0 || huecosCortos.length > 0) && 'Hay huecos sin valor' },
-    { id: 'analisis', nombre: 'Análisis', aviso: !!cero && cero.desviacion > DESVIACION_AVISO && 'El cero de referencia no parece quieto' },
+    {
+      id: 'analisis',
+      nombre: 'Análisis',
+      // Una medida no válida (Kinema 1B, paso 3) se ve en «Análisis»; en el móvil, la gráfica pequeña no da el máximo ni el mínimo.
+      aviso:
+        orientacion.plano === articulacion.plano && !validez.valida && validez.motivos.length > 0
+          ? 'Medida no válida'
+          : !!cero && cero.desviacion > DESVIACION_AVISO && 'El cero de referencia no parece quieto',
+    },
     {
       id: 'escala',
       nombre: 'Escala',
@@ -902,7 +915,7 @@ export default function CuerpoVisor({ vistas, activa, sesion, modelo, lado, recu
             velocidad={filtrado.derivadas.velocidad}
             corte={filtrado.corte}
             segmentos={seriesSegmentos}
-            resumen={<ResumenGrafica resumen={resumen} instantesInterpolados={instantesInterpolados} />}
+            resumen={<ResumenGrafica resumen={resumen} instantesInterpolados={instantesInterpolados} validez={validez} />}
             lado={enGraficas && apaisado}
             accion={
               // Móvil girado: sin cabecera ni asa (no hay alto), el botón de volver va en la fila del título de la gráfica.
@@ -1004,6 +1017,16 @@ export default function CuerpoVisor({ vistas, activa, sesion, modelo, lado, recu
 
           <PanelPestana id="analisis" activa={pestana === 'analisis'}>
             <AvisoClinico />
+            {orientacion.plano === articulacion.plano && (
+              <AvisoValidez
+                validez={validez}
+                que={`${dosVistas ? `${LETRAS[activa]} · ` : ''}${articulacion.nombre.replace(/\s*\(.*\)$/, '')}`}
+                onIr={(tv) => buscarEnComun(tv + desfaseActiva)}
+                onRepetir={onRepetir}
+                onDescartar={onDescartar}
+                deshabilitado={ocupada}
+              />
+            )}
             <PanelAnalisis
               ajustes={ajustes}
               onCambiarAjustes={cambiarAjustes}
@@ -1047,6 +1070,8 @@ export default function CuerpoVisor({ vistas, activa, sesion, modelo, lado, recu
               onIr={(tv) => buscarEnComun(tv + desfaseActiva)}
               nombreArchivo={info.nombre}
               deshabilitado={ocupada}
+              onRepetir={onRepetir}
+              onDescartar={onDescartar}
             />
             {t3 && rangoComun && (
               <Panel3D

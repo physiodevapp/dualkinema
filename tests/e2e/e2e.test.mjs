@@ -614,6 +614,88 @@ describe('un gomet tapado unos frames', () => {
   })
 })
 
+describe('medida no válida por pérdida de seguimiento (Kinema 1B, paso 3)', () => {
+  // «perdido»: el tobillo, tapado 0,8 s alrededor del máximo (más que el hueco máximo admitido, 0,5 s).
+  let p
+  const tapados = () => videos.perdido.verdad.flatMap((f, i) => (f.tobilloOculto ? [i] : []))
+  before(async () => {
+    ;({ p } = await seguirVideo(videos.perdido))
+    await esperarGuardado(p, videos.perdido.verdad.length - tapados().length)
+  })
+  after(() => p?.close())
+
+  it('bajo la gráfica no da el máximo ni el mínimo: dice por qué', async () => {
+    const resumen = await p.getByTestId('resumen-grafica').innerText()
+    assert.match(resumen, /No válida: .*hueco de 0,\d+ s a los 1,\d+ s \(máximo 0,5 s\)/)
+    assert.doesNotMatch(resumen, /máx\./)
+    assert.match(resumen, new RegExp(`${tapados().length} sin valor`))
+    // Con «Análisis» cerrada, un punto en su pestaña avisa (en el móvil, la gráfica pequeña no lleva el resumen).
+    assert.equal(await p.getByTestId('aviso-pestana-analisis').getAttribute('title'), 'Medida no válida')
+  })
+
+  it('«Análisis» lo avisa con el motivo; «Ir al hueco» lleva a su primer frame', async () => {
+    await abrirPestana(p, 'analisis')
+    const aviso = p.getByTestId('aviso-validez')
+    assert.match(await aviso.innerText(), /Rodilla derecha: medida no válida/)
+    assert.match(await p.getByTestId('motivos-validez').innerText(), /hueco de/)
+    await p.getByTestId('validez-ir').click()
+    await esperarQuieto(p)
+    assert.equal((await leerPosicion(p)).frame, tapados()[0] + 1)
+  })
+
+  it('el CSV lo dice en la fila «validez», justo después del aviso', async () => {
+    await abrirPestana(p, 'analisis')
+    const [descarga] = await Promise.all([p.waitForEvent('download'), p.getByTestId('panel-exportar').getByTestId('descargar-csv').click()])
+    const lineas = (await readFile(await descarga.path(), 'utf8')).replace(/^\uFEFF/, '').split('\r\n')
+    assert.equal(lineas[0], `# aviso;${AVISO_CLINICO}`)
+    assert.match(lineas[1], /^# validez;"no válida: .*hueco de /)
+  })
+
+  it('«Descartar» pide confirmación y borra la sesión del dispositivo (el vídeo no)', async () => {
+    assert.equal((await leerAlmacenes(p)).sesiones.length, 1)
+    await abrirPestana(p, 'analisis')
+    await p.getByTestId('validez-descartar').click()
+    // El primer toque solo pregunta.
+    await p.getByTestId('confirmar-descartar').waitFor()
+    assert.equal((await leerAlmacenes(p)).sesiones.length, 1)
+    await p.getByTestId('confirmar-descartar-si').click()
+    await p.getByRole('button', { name: 'Cargar vídeo' }).waitFor({ timeout: 10000 })
+    await esperarAlmacenes(p, (e) => e.sesiones.length === 0 && e.trayectorias.length === 0)
+  })
+})
+
+describe('medida válida con un extremo junto a lo no seguido (Kinema 1B, paso 3)', () => {
+  // Se sigue desde el frame 71 (después del máximo real, a t = 2 s): el ángulo baja desde ahí, así que el máximo que se ve
+  // es el del primer frame seguido, pegado a lo no seguido. La medida es válida; ese máximo, no.
+  let p
+  const inicio = 70
+  before(async () => {
+    p = await abrirApp(navegador, { ancho: 1280 })
+    await cargarVideo(p, videos.verde.ruta)
+    await irAFrame(p, inicio)
+    await marcarTres(p, videos.verde.verdad[inicio].ps)
+    await seguirHastaElFinal(p)
+  })
+  after(() => p?.close())
+
+  it('da el máximo y el mínimo, con el máximo marcado «no válido»', async () => {
+    const resumen = await p.getByTestId('resumen-grafica').innerText()
+    assert.match(resumen, /máx\. [\d,]+° \(t = [\d,]+ s\) \(no válido\)/)
+    assert.equal(await p.getByTestId('extremo-no-valido').count(), 1)
+    assert.equal(await p.getByTestId('medida-no-valida').count(), 0)
+  })
+
+  it('«Análisis» lo explica sin ofrecer repetir ni descartar, y «Ir al hueco» lleva al frame sin seguir de al lado', async () => {
+    await abrirPestana(p, 'analisis')
+    assert.match(await p.getByTestId('aviso-validez').innerText(), /Rodilla derecha: el máximo no es válido/)
+    assert.equal(await p.getByTestId('validez-repetir').count(), 0)
+    assert.equal(await p.getByTestId('validez-descartar').count(), 0)
+    await p.getByTestId('validez-ir').click()
+    await esperarQuieto(p)
+    assert.equal((await leerPosicion(p)).frame, inicio)
+  })
+})
+
 describe('persistencia: marcar, seguir, recargar y recuperar', () => {
   let p
   let n
@@ -4675,6 +4757,18 @@ describe('grabar con este móvil (fase 4, paso 2)', () => {
     assert.match(await p.getByTestId('grabar-error').innerText(), /interrumpido.*se guarda lo grabado/)
     assert.ok(Number(await p.getByTestId('grabar-frames').innerText()) > 15)
     assert.equal(await p.getByTestId('grabacion').count(), enLista + 1)
+  })
+
+  it('lo grabado cortado se abre marcado como no válido (Kinema 1B, paso 3) y «Repetir la toma» vuelve a grabar', async () => {
+    await p.getByTestId('grabar-abrir').click()
+    await p.getByRole('button', { name: 'Mira a la derecha' }).click({ timeout: 20000 })
+    await esperarQuieto(p)
+    // Sin marcar nada todavía: el corte viene del propio vídeo (sus metadatos).
+    await abrirPestana(p, 'analisis')
+    assert.match(await p.getByTestId('aviso-validez').innerText(), /medida no válida/)
+    assert.match(await p.getByTestId('motivos-validez').innerText(), /grabación cortada a los [\d,]+ s \(Android ha pausado la cámara/)
+    await p.getByTestId('validez-repetir').click()
+    await p.waitForFunction(() => document.querySelector('[data-testid=grabar-camara]')?.textContent.includes(' fps · '), null, { timeout: 20000 })
   })
 
   it('calibrar la cámara (paso 8): palmadas en el sonido, se marca el frame, se guarda y la grabadora lo descuenta', async () => {

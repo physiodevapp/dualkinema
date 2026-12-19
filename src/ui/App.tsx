@@ -10,7 +10,7 @@ import type { ModeloMarcadores } from '../core/modelo/tipos'
 import type { CabeceraSesion, DatosSesion } from '../core/persistencia/esquema'
 import { diferenciasHuella } from '../core/persistencia/huella'
 import type { VideoAbierto } from '../media/video'
-import { buscarPorHuella, leerSesion } from '../persistencia/almacen'
+import { borrarSesion, buscarPorHuella, leerSesion } from '../persistencia/almacen'
 import Compatibilidad from './compatibilidad'
 import Claqueta from './Claqueta'
 import ElegirOrientacion from './ElegirOrientacion'
@@ -687,6 +687,17 @@ function Aplicacion() {
             calibracion3d={estado.calibracion3d}
             estatura={estado.estatura}
             inicial3d={estado.inicial3d}
+            // Una medida no válida (Kinema 1B, paso 3). Repetir: a grabar otra vez como se grabó (uno o dos móviles); lo
+            // hecho queda guardado. Descartar: se cierra el visor (que guarda al cerrarse) y después se borra la sesión;
+            // las dos operaciones van a la base en ese orden. El vídeo no se toca.
+            onRepetir={() =>
+              setEstado(PUEDE_GRABAR ? (estado.vistas.length > 1 ? { fase: 'emparejar', codigo: null } : { fase: 'grabar' }) : { fase: 'inicio' })
+            }
+            onDescartar={() => {
+              const id = estado.sesion.id
+              setEstado({ fase: 'inicio' })
+              setTimeout(() => void borrarSesion(id).catch(() => undefined), 0)
+            }}
           />
         </Suspense>
       )}

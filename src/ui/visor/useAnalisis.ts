@@ -2,7 +2,9 @@ import { useCallback, useMemo, useState } from 'react'
 import { serieAngular } from '../../core/articulaciones/calculo'
 import { ceroDeReferencia, type TramoEstatico } from '../../core/articulaciones/cero'
 import type { DefinicionArticulacion } from '../../core/articulaciones/definicion'
+import { validarAngulo } from '../../core/articulaciones/validez'
 import { metrosPorPx, type CalibracionVista } from '../../core/calibracion/escala'
+import type { CorteGrabacion } from '../../core/grabacion/metadatos'
 import { constanciaSegmento } from '../../core/calibracion/segmentos'
 import type { AjustesFiltro } from '../../core/filtros/tramos'
 import type { OrientacionVista } from '../../core/geometria/canonico'
@@ -30,11 +32,13 @@ interface Opciones {
   readonly ajustes: AjustesFiltro
   /** Al recuperar: los tramos del cero. */
   readonly cerosIniciales?: Readonly<Record<string, TramoEstatico>>
+  /** La grabación se cortó antes de tiempo (sus metadatos): sus medidas no son válidas. */
+  readonly cortada: CorteGrabacion | null
 }
 
 /**
  * El análisis de la vista: cero de referencia (con su contador de cambios, para el guardado), con el filtro de la sesión;
- * la serie del ángulo sin filtrar y su resumen, lo filtrado (coordenadas, ángulo, derivadas y velocidades), las series
+ * la serie del ángulo sin filtrar, su resumen y su validez, lo filtrado (coordenadas, ángulo, derivadas y velocidades), las series
  * por frame de la gráfica y del CSV, el cero, y la longitud de los segmentos.
  */
 export function useAnalisis({
@@ -49,6 +53,7 @@ export function useAnalisis({
   siguiendo,
   ajustes,
   cerosIniciales,
+  cortada,
 }: Opciones) {
   // Cero de referencia (paso 5): tramo estático por articulación; se guarda
   // el tramo y la media se recalcula con lo filtrado.
@@ -115,6 +120,8 @@ export function useAnalisis({
     [constancia],
   )
   const instantesInterpolados = useMemo(() => serie.filter((p) => p.interpolado).length, [serie])
+  // ¿Se puede dar por válida la medida? (Kinema 1B, paso 3): con lo crudo, lo mismo que da el máximo y el mínimo.
+  const validez = useMemo(() => validarAngulo(crudoPorFrame.valores, tabla.tiempos, cortada), [crudoPorFrame, tabla, cortada])
 
   return {
     ajustes,
@@ -131,5 +138,6 @@ export function useAnalisis({
     constancia,
     seriesSegmentos,
     instantesInterpolados,
+    validez,
   }
 }

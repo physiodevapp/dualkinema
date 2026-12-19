@@ -177,6 +177,8 @@ function posicionesFrontales(t) {
 export const OCULTO = { desde: 1.5, hasta: 1.8 }
 /** Lo mismo en el vídeo «corto»: un hueco que se puede rellenar (≤ 0,2 s entre posiciones fiables). */
 export const OCULTO_CORTO = { desde: 1.5, hasta: 1.6 }
+/** Y en el vídeo «perdido» (Kinema 1B, paso 3): 0,8 s alrededor del máximo (t = 2 s), más que el hueco máximo admitido (0,5 s). */
+export const OCULTO_LARGO = { desde: 1.6, hasta: 2.4 }
 
 /** Gira un vídeo 90° (de 640×360 a 360×640) conservando sus tiempos: para probar la distribución con un vídeo vertical. */
 async function girarVideo(entrada, salida) {
@@ -276,6 +278,8 @@ export async function asegurarVideos() {
   // La misma pierna de frente a 25 fps constantes: con `verde` (30 fps con huecos) los instantes de las dos vistas se intercalan.
   if (!existsSync(join(dir, 'frontal25.json'))) await generarRodilla(dir, 'frontal25', VERDE, () => false, { posicionesEn: posicionesFrontales, verdadEn: (t) => ({ fppa: valgoEn(t) }), fps: 25 })
   if (!existsSync(join(dir, 'frontal.json'))) await generarRodilla(dir, 'frontal', VERDE, () => false, { posicionesEn: posicionesFrontales, verdadEn: (t) => ({ fppa: valgoEn(t) }) })
+  // Kinema 1B, paso 3: una pérdida de seguimiento que invalida la medida.
+  if (!existsSync(join(dir, 'perdido.json'))) await generarRodilla(dir, 'perdido', VERDE, (t) => t > OCULTO_LARGO.desde && t < OCULTO_LARGO.hasta)
   // La pareja con audio (sincronía por audio), hecha de `verde` y `numerado25`.
   if (!existsSync(join(dir, 'numerado25Audio.json'))) await generarConAudio(dir)
   const leer = (nombre) => JSON.parse(readFileSync(join(dir, `${nombre}.json`), 'utf8'))
@@ -290,6 +294,7 @@ export async function asegurarVideos() {
     frontal25: { ruta: join(dir, 'frontal25.webm'), verdad: leer('frontal25') },
     oculto: { ruta: join(dir, 'oculto.webm'), verdad: leer('oculto') },
     corto: { ruta: join(dir, 'corto.webm'), verdad: leer('corto') },
+    perdido: { ruta: join(dir, 'perdido.webm'), verdad: leer('perdido') },
     // Los mismos con un pitido en un instante conocido (`pitido`, s del contenedor): el de B, RETARDO_AUDIO_B después de su evento.
     verdeAudio: { ruta: join(dir, 'verdeAudio.webm'), ...leer('verdeAudio') },
     numerado25Audio: { ruta: join(dir, 'numerado25Audio.webm'), ...leer('numerado25Audio') },

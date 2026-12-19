@@ -13,7 +13,7 @@ import {
 } from 'mediabunny'
 import { leerCalibracion } from './calibracionCamara'
 import { Captura, type Tiempos } from './captura'
-import { FORMATO_METADATOS, textoMetadatos, type DatosDoble, type MetadatosGrabacion } from '../core/grabacion/metadatos'
+import { FORMATO_METADATOS, textoMetadatos, type CorteGrabacion, type DatosDoble, type MetadatosGrabacion } from '../core/grabacion/metadatos'
 import { abrirGrabacion, crearArchivoGrabacion } from './grabaciones'
 import { RegistroSensores } from './sensores'
 
@@ -103,8 +103,8 @@ export class Grabadora {
     /** Rechaza si el codificador falla a mitad. */
     readonly error: Promise<never>,
     private readonly captura: Captura,
-    /** Completa los metadatos con lo que se sabe al acabar (los sensores) y deja de leer los sensores. */
-    private readonly cerrarMetadatos: () => void,
+    /** Completa los metadatos con lo que se sabe al acabar (los sensores y, si se cortó, el corte) y deja de leer los sensores. */
+    private readonly cerrarMetadatos: (corte?: CorteGrabacion) => void,
   ) {}
 
   /** Cómo quedaron colocados los frames y el audio: por su captura o, si no se pudo, por su llegada. */
@@ -163,9 +163,9 @@ export class Grabadora {
     // El acelerómetro desde ya (la cuenta atrás de la grabación doble cuenta), salvo al calibrar la cámara.
     const sensores = opciones.calibrando ? null : new RegistroSensores()
     sensores?.empezar()
-    const cerrarMetadatos = () => {
+    const cerrarMetadatos = (corte?: CorteGrabacion) => {
       const resumen = sensores?.detener() ?? null
-      if (resumen) etiquetas.comment = textoMetadatos({ ...metadatos, sensores: resumen })
+      if (resumen || corte) etiquetas.comment = textoMetadatos({ ...metadatos, ...(resumen ? { sensores: resumen } : {}), ...(corte ? { cortada: corte } : {}) })
     }
 
     // Al girar el móvil, Android da los frames con el ancho y el alto cambiados: se encajan en el tamaño del principio
@@ -201,11 +201,14 @@ export class Grabadora {
     }
   }
 
-  /** Termina el archivo y lo devuelve. */
-  async parar(): Promise<GrabacionTerminada> {
+  /**
+   * Termina el archivo y lo devuelve. `corte`: se para antes de tiempo (se ha cortado la grabación, o la del otro móvil);
+   * va en los metadatos y el visor no da por válidas las medidas de este vídeo (Kinema 1B, paso 3).
+   */
+  async parar(corte?: CorteGrabacion): Promise<GrabacionTerminada> {
     try {
       await this.captura.detener()
-      this.cerrarMetadatos()
+      this.cerrarMetadatos(corte)
       await this.salida.finalize()
     } catch (e) {
       await this.almacen?.quitar()

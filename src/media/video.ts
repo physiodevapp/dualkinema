@@ -1,4 +1,5 @@
 import { ALL_FORMATS, BlobSource, CanvasSink, EncodedPacketSink, Input, type WrappedCanvas } from 'mediabunny'
+import { leerMetadatos, type CorteGrabacion } from '../core/grabacion/metadatos'
 import { crearTablaFrames, indiceDeFrame, type TablaFrames } from '../core/tiempo/tablaFrames'
 import { CacheFrames, capacidadCache, MEMORIA_CACHE } from './cacheFrames'
 import { planificarLectura } from './planLectura'
@@ -14,6 +15,8 @@ export interface InfoVideo {
   /** Rotación guardada en el archivo, en grados horarios; ya aplicada al dibujar. */
   readonly rotacion: 0 | 90 | 180 | 270
   readonly duracion: number
+  /** Grabado con dualkinema y cortado antes de tiempo (sus metadatos; Kinema 1B, paso 3): sus medidas no son válidas. */
+  readonly cortada: CorteGrabacion | null
 }
 
 export class ErrorVideo extends Error {}
@@ -95,6 +98,7 @@ export class VideoAbierto {
         alto: pista.displayHeight,
         rotacion: pista.rotation,
         duracion: await pista.computeDuration(),
+        cortada: leerMetadatos((await entrada.getMetadataTags().catch(() => null))?.comment)?.cortada ?? null,
       }
       return new VideoAbierto(entrada, new CanvasSink(pista), archivo, info, tabla, claves)
     } catch (e) {

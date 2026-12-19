@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowDownTrayIcon, ArrowLeftIcon, FilmIcon, ShareIcon, Square2StackIcon, StopIcon, TrashIcon, VideoCameraIcon } from '@heroicons/react/24/outline'
 import { nombreGrabacion, revisarFps } from '../core/grabacion/revision'
+import type { CorteGrabacion } from '../core/grabacion/metadatos'
 import { RevisionSensores } from './RevisionSensores'
 import { pedirPersistencia } from '../persistencia/almacen'
 import {
@@ -133,13 +134,13 @@ export default function Grabar({ alAbrir, alAbrirDoble, alSalir }: Props) {
   // Al salir a mitad de una grabación, se descarta.
   useEffect(() => () => void grabadoraRef.current?.cancelar(), [])
 
-  const parar = useCallback(async () => {
+  const parar = useCallback(async (corte?: CorteGrabacion) => {
     const g = grabadoraRef.current
     if (!g) return
     grabadoraRef.current = null
     setOcupado(true)
     try {
-      const t = await g.parar()
+      const t = await g.parar(corte)
       setGrabadora(null)
       let analisis: AnalisisGrabacion | null = null
       try {
@@ -169,8 +170,8 @@ export default function Grabar({ alAbrir, alAbrirDoble, alSalir }: Props) {
     // Si se corta (la cámara se cierra, el codificador falla), se guarda lo grabado hasta ahí y se dice.
     grabadora.error.catch((e) => {
       if (grabadoraRef.current !== grabadora) return
-      setError(`La grabación se ha interrumpido (${mensajeDe(e)}): se guarda lo grabado hasta ahí.`)
-      void parar()
+      setError(`La grabación se ha interrumpido (${mensajeDe(e)}): se guarda lo grabado hasta ahí, marcado como no válido. Repite la toma.`)
+      void parar({ motivo: mensajeDe(e), segundos: Math.round(((performance.now() - inicio) / 1000) * 10) / 10 })
     })
     return () => clearInterval(reloj)
   }, [grabadora, parar])

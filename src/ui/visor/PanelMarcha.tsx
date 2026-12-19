@@ -10,7 +10,9 @@ import { PUNTOS_CICLO, type MotivoDescarte } from '../../core/marcha/ciclos'
 import type { EventoMarcha } from '../../core/marcha/eventos'
 import { alternarExcluido, anadirEvento, MARCHA_VACIA, moverEvento, quitarEvento } from '../../core/marcha/guardado'
 import { fuenteDe } from '../../core/pose/catalogo'
+import { validarMarcha } from '../../core/articulaciones/validez'
 import { InfoGlosario } from '../glosario/Glosario'
+import AvisoValidez from './AvisoValidez'
 import PanelExportar from './PanelExportar'
 import type { Filtrado } from './useFiltrado'
 import type { VistaViva } from './vistas'
@@ -29,6 +31,9 @@ interface Props {
   readonly onIr: (t: number) => void
   readonly nombreArchivo: string
   readonly deshabilitado: boolean
+  /** Unos parámetros no válidos (Kinema 1B, paso 3): repetir la toma o descartar la sesión. */
+  readonly onRepetir: () => void
+  readonly onDescartar: () => void
 }
 
 const fmt = (v: number, d = 0) => (Number.isFinite(v) ? v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—')
@@ -40,7 +45,7 @@ const boton = 'rounded-md border border-borde px-2 py-1 text-xs text-texto-2 dis
  * articulación que se mira en % del ciclo (media ± DE con los ciclos detrás), los ciclos para incluir o excluir, los
  * eventos para corregir y el CSV.
  */
-export default function PanelMarcha({ vista, filtrado, ajustes, cero, calibracion, lado: ladoSesion, t, onIr, nombreArchivo, deshabilitado }: Props) {
+export default function PanelMarcha({ vista, filtrado, ajustes, cero, calibracion, lado: ladoSesion, t, onIr, nombreArchivo, deshabilitado, onRepetir, onDescartar }: Props) {
   const { articulacion, series, version, orientacion, marcha, cambiarMarcha } = vista
   const lado: Lado = articulacion.id.endsWith('_izq') ? 'izq' : articulacion.id.endsWith('_der') ? 'der' : ladoSesion
   // eslint-disable-next-line react-hooks/exhaustive-deps -- las series se modifican en sitio; la versión lo dice.
@@ -91,13 +96,23 @@ export default function PanelMarcha({ vista, filtrado, ajustes, cero, calibracio
     )
   }
   const p = analisis.parametros
+  // Sin `CICLOS_MINIMOS` ciclos válidos, con la grabación cortada o a pocos fps, los parámetros no se dan (Kinema 1B, paso 3).
+  const noValida = validarMarcha(p?.ciclos ?? 0, vista.tabla.tiempos, vista.info.cortada)
   const validos = analisis.ciclos.filter((c) => !c.descarte)
   const descartados = analisis.ciclos.filter((c) => c.descarte)
   const enCintaTexto = marcha.enCinta === null ? 'auto' : marcha.enCinta ? 'cinta' : 'suelo'
   const generar = (formato: Parameters<typeof construirCsvMarcha>[1]) => ({
     nombre: nombreArchivoCsv(nombreArchivo, `marcha_${articulacion.id}`),
     texto: construirCsvMarcha(
-      { archivo: nombreArchivo, exportado: new Date().toISOString(), articulacion: { id: articulacion.id, nombre: articulacion.nombre }, cero: cero?.media ?? null, corteHz: ajustes.corteHz, analisis },
+      {
+        archivo: nombreArchivo,
+        exportado: new Date().toISOString(),
+        articulacion: { id: articulacion.id, nombre: articulacion.nombre },
+        cero: cero?.media ?? null,
+        corteHz: ajustes.corteHz,
+        analisis,
+        validez: noValida,
+      },
       formato,
     ),
   })
@@ -114,7 +129,16 @@ export default function PanelMarcha({ vista, filtrado, ajustes, cero, calibracio
         {descartados.length > 0 && ` · ${descartados.length} descartados`}
         {analisis.ciclos.some((c) => c.excluido) && ` · ${analisis.ciclos.filter((c) => c.excluido).length} excluidos a mano`}
       </p>
-      {p && (
+      <AvisoValidez
+        validez={{ valida: noValida.length === 0, motivos: noValida, max: null, min: null, irA: null }}
+        que="Parámetros de la marcha"
+        onIr={onIr}
+        onRepetir={onRepetir}
+        onDescartar={onDescartar}
+        deshabilitado={deshabilitado}
+        testid="marcha-no-valida"
+      />
+      {p && noValida.length === 0 && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-sm" data-testid="parametros-marcha">
           <dt className="text-texto-2">Zancada</dt>
           <dd data-testid="zancada">
