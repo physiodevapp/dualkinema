@@ -5,7 +5,7 @@
 //   npm run build && npm run test:e2e
 //
 import assert from 'node:assert/strict'
-import { copyFile, readFile, stat } from 'node:fs/promises'
+import { copyFile, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -33,6 +33,7 @@ import {
   irAFrame,
   lanzarNavegador,
   lanzarNavegadorConCamaraFalsa,
+  wavRuido,
   servirRele,
   URL_APP,
   URL_RELE,
@@ -5113,13 +5114,21 @@ describe('grabar con dos móviles: grabación doble (fase 4, pasos 5 a 7)', () =
   let pararRele
   let a
   let b
-  // Los dos MP4 de la grabación de 10 s (descargados con «Guardar»), la verdad de su desfase y la cota del reloj (paso 7).
+  // Los dos MP4 de la grabación de 10 s (descargados con «Guardar»), la verdad de su desfase y la cota del reloj (paso 7),
+  // en una carpeta propia de esta ejecución.
   const pareja = {}
+  let carpeta
+  /** Las pruebas del paso 7 abren la pareja que deja la grabación de 10 s: si no está, lo dicen en vez de fallar a ciegas. */
+  const exigirPareja = () =>
+    assert.ok(pareja.perfil && pareja.frente && Number.isFinite(pareja.verdad), 'falta la pareja de la grabación de 10 s: mira el fallo de esa prueba')
 
   before(async () => {
+    carpeta = await mkdtemp(join(tmpdir(), 'dualkinema-e2e-doble-'))
+    // Micrófono falso con ruido flojo en vez del pitido de Chromium (ver `wavRuido`): ningún móvil oye los pitidos.
+    const audio = wavRuido(join(carpeta, 'ruido.wav'))
     pararRele = await servirRele()
-    navA = await lanzarNavegadorConCamaraFalsa()
-    navB = await lanzarNavegadorConCamaraFalsa()
+    navA = await lanzarNavegadorConCamaraFalsa({ audio })
+    navB = await lanzarNavegadorConCamaraFalsa({ audio })
     a = await abrirApp(navA, { consulta: `?senal=${URL_RELE}` })
     await a.getByTestId('ir-emparejar').click()
     await a.getByTestId('crear-sala').click()
@@ -5139,6 +5148,7 @@ describe('grabar con dos móviles: grabación doble (fase 4, pasos 5 a 7)', () =
     await navA?.close()
     await navB?.close()
     pararRele?.()
+    if (carpeta) await rm(carpeta, { recursive: true, force: true })
   })
 
   const fase = (p, f, timeout = 20000) =>
@@ -5260,6 +5270,24 @@ describe('grabar con dos móviles: grabación doble (fase 4, pasos 5 a 7)', () =
     await fase(b, 'grabando', 15000)
     await fase(a, 'hecha', 30000)
     await fase(b, 'hecha', 30000)
+    // Para abrir la pareja (paso 7), antes de comprobar nada más: los dos archivos y la verdad del desfase. Cada vídeo
+    // empieza (su tiempo 0) cuando arrancó su grabadora: desfase = t_A − t_B de un mismo instante = arranque de B −
+    // arranque de A (hora de verdad).
+    for (const [p, vista] of [
+      [a, 'perfil'],
+      [b, 'frente'],
+    ]) {
+      const [d] = await Promise.all([p.waitForEvent('download'), p.getByTestId('guardar-doble').click()])
+      const ruta = join(carpeta, `${vista}.mp4`)
+      await d.saveAs(ruta)
+      pareja[vista] = ruta
+    }
+    {
+      const ra = await resultado(a)
+      const rb = await resultado(b)
+      pareja.verdad = ((await horaReal(b, rb.arranque, true)) - (await horaReal(a, ra.arranque, false))) / 1000
+      pareja.cota = Number(await a.getByTestId('reloj-comun').getAttribute('data-cota')) / 1000
+    }
     for (const [p, desplazado, propio, otro] of [
       [a, false, 1, 2.5],
       [b, true, 2.5, 1],
@@ -5278,26 +5306,16 @@ describe('grabar con dos móviles: grabación doble (fase 4, pasos 5 a 7)', () =
       const x = pitidos[0]
       const suena = x.ahora + (x.cuando - x.actual + x.latencia) * 1000 + (desplazado ? DESFASE_B : 0)
       assert.ok(Math.abs(suena - (r.inicio + propio * 1000)) < 50, `suena a ${(suena - r.inicio).toFixed(1)} ms del inicio (debía a ${propio * 1000})`)
-      // El micrófono falso no oye los altavoces: se dice que no se oyen bien y qué hacer. Buscar los pitidos en lo grabado
-      // tarda más en la CI cuando va cargada (pasó de los 30 s de espera por defecto).
-      await p.getByTestId('aviso-pitidos').waitFor({ timeout: 90000 })
+      // El micrófono falso no oye los altavoces (da ruido flojo): ninguna secuencia llega a la calidad mínima, y se dice
+      // que no se oyen bien y qué hacer. La búsqueda ya terminó al pasar a «hecha»: el aviso sale con el resultado.
+      // 3 = CALIDAD_PITIDO_MINIMA de src/core/sincronia/pitido.ts.
+      const caja = p.getByTestId('pitidos-doble')
+      const calidades = `propio ${await caja.getAttribute('data-propio')}, otro ${await caja.getAttribute('data-otro')}`
+      for (const c of [await caja.getAttribute('data-propio'), await caja.getAttribute('data-otro')]) {
+        assert.ok(c === '' || Number(c) < 3, `con ruido no debería oírse ningún pitido (${calidades})`)
+      }
+      await p.getByTestId('aviso-pitidos').waitFor({ timeout: 10000 })
     }
-    // Para abrir la pareja (paso 7): los dos archivos y la verdad del desfase. Cada vídeo empieza (su tiempo 0) cuando
-    // arrancó su grabadora: desfase = t_A − t_B de un mismo instante = arranque de B − arranque de A (hora de verdad).
-    const { tmpdir } = await import('node:os')
-    const { join } = await import('node:path')
-    for (const [p, vista] of [
-      [a, 'perfil'],
-      [b, 'frente'],
-    ]) {
-      const [d] = await Promise.all([p.waitForEvent('download'), p.getByTestId('guardar-doble').click()])
-      pareja[vista] = join(tmpdir(), `dualkinema-e2e-doble-${vista}.mp4`)
-      await d.saveAs(pareja[vista])
-    }
-    const ra = await resultado(a)
-    const rb = await resultado(b)
-    pareja.verdad = ((await horaReal(b, rb.arranque, true)) - (await horaReal(a, ra.arranque, false))) / 1000
-    pareja.cota = Number(await a.getByTestId('reloj-comun').getAttribute('data-cota')) / 1000
   })
 
   it('«Cancelar» en la cuenta atrás de uno cancela los dos y no graba nada', async () => {
@@ -5412,12 +5430,13 @@ describe('grabar con dos móviles: grabación doble (fase 4, pasos 5 a 7)', () =
   }
 
   it('«Abrir la grabación doble» (paso 7): pareja por sus metadatos, el de perfil como A y el desfase del reloj frente a la verdad', async () => {
+    exigirPareja()
     const q = await abrirApp(navB)
     try {
       // En orden inverso: el de perfil tiene que quedar como referencia igualmente.
       await q.setInputFiles('[data-testid=selector-doble]', [pareja.frente, pareja.perfil])
       const propuesta = await comprobarPareja(q)
-      // El micrófono falso no oye los pitidos: se propone el reloj, y cae en su cota respecto a la verdad (más lo que
+      // El micrófono falso (ruido) no oye los pitidos: se propone el reloj, y cae en su cota respecto a la verdad (más lo que
       // tarda en arrancar cada grabadora, el margen).
       assert.equal(propuesta.metodo, 'reloj')
       assert.ok(Math.abs(propuesta.desfase - pareja.verdad) <= pareja.cota + 0.05, `reloj ${propuesta.desfase} s, verdad ${pareja.verdad} s (cota ${pareja.cota})`)
@@ -5452,6 +5471,7 @@ describe('grabar con dos móviles: grabación doble (fase 4, pasos 5 a 7)', () =
   })
 
   it('un vídeo que no es de la pareja se rechaza con el motivo; desde «Grabaciones de este móvil», «Abrir con el otro vídeo»', async () => {
+    exigirPareja()
     const q = await abrirApp(navB)
     try {
       await q.setInputFiles('[data-testid=selector-doble]', [videos.verde.ruta, pareja.perfil])
