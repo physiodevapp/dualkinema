@@ -150,6 +150,20 @@ export function modeloRodilla3(l: Lado): ModeloMarcadores {
 }
 
 /**
+ * Un modelo con la rodilla de perfil (3 gomets) de la pierna `l` añadida, si no la tenía (Kinema 1B: con dos vistas de
+ * perfil, una en cada flanco, cada cámara sigue los gomets de la pierna que ve). Como `conRodillaFrontal`: lo que ya tenía no
+ * cambia (ni de orden) y no se repite.
+ */
+export function conRodillaSagital(modelo: ModeloMarcadores, l: Lado): ModeloMarcadores {
+  const pierna = modeloRodilla3(l)
+  const ids = new Set(modelo.marcadores.map((mk) => mk.id))
+  const nuevos = pierna.marcadores.filter((mk) => !ids.has(mk.id))
+  const nuevas = pierna.articulaciones.filter((a) => !modelo.articulaciones.some((b) => b.id === a.id))
+  if (nuevos.length === 0 && nuevas.length === 0) return modelo
+  return { marcadores: [...modelo.marcadores, ...nuevos], articulaciones: [...modelo.articulaciones, ...nuevas] }
+}
+
+/**
  * Los marcadores de la vista de frente para el FPPA de la rodilla (D3 de la fase 3): muslo proximal (a media distancia
  * entre la espina ilíaca anterosuperior y la rodilla, como estimación del centro de la cadera), centro de la rodilla
  * (centro de la rótula o punto medio entre los cóndilos) y centro del tobillo (punto medio entre los maléolos).

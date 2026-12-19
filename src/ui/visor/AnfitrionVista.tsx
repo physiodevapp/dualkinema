@@ -1,7 +1,8 @@
 import type { CaraVista } from '../../core/cervical/sesion'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { MarchaGuardada } from '../../core/marcha/guardado'
-import { marcadoresParaVista, modeloDeVista } from '../../core/articulaciones/modeloVista'
+import type { Lado } from '../../core/articulaciones/catalogo'
+import { ladoDeLaVista, marcadoresParaVista, modeloDeVista } from '../../core/articulaciones/modeloVista'
 import type { AjustesFiltro } from '../../core/filtros/tramos'
 import type { ModeloMarcadores } from '../../core/modelo/tipos'
 import { fuenteDe, marcadoresSinMarcadores, type Fuente } from '../../core/pose/catalogo'
@@ -11,6 +12,8 @@ import type { EntradaVista, VistaViva } from './vistas'
 interface Props {
   readonly entrada: EntradaVista
   readonly modelo: ModeloMarcadores
+  /** La pierna de la sesión (la de la vista de referencia): la de una vista de frente. Una de perfil sigue la que ve su cámara. */
+  readonly ladoSesion: Lado
   /** El ajuste del filtro, uno para toda la sesión. */
   readonly filtro: AjustesFiltro
   readonly avisoInicial?: string
@@ -28,7 +31,7 @@ interface Props {
  * variable, así que cada vista tiene el suyo y entrega su estado a quien pinta por una función hija. Se anidan (ver
  * `Anfitriones`): quien pinta recibe todas las vistas en el mismo render, sin un render de retraso.
  */
-export default function AnfitrionVista({ entrada, modelo, filtro, avisoInicial, activa, alCambiarFrame, alUsarFuente, children }: Props) {
+export default function AnfitrionVista({ entrada, modelo, ladoSesion, filtro, avisoInicial, activa, alCambiarFrame, alUsarFuente, children }: Props) {
   const id = entrada.id
   const alCambiar = useCallback((frame: number) => alCambiarFrame(id, frame), [alCambiarFrame, id])
   const usarPose = useCallback(() => alUsarFuente(id, 'sinMarcadores'), [alUsarFuente, id])
@@ -47,15 +50,16 @@ export default function AnfitrionVista({ entrada, modelo, filtro, avisoInicial, 
     setRevCervical((n) => n + 1)
   }, [])
   // Lo que ve esta vista del modelo de la sesión: sus marcadores y la articulación de su plano (D4). Una vista nueva sigue
-  // los de su plano con la fuente con que se abrió (gomets o sin marcadores, fase 5).
+  // los de su plano con la fuente con que se abrió (gomets o sin marcadores, fase 5), de su pierna (Kinema 1B).
   const fuente = entrada.fuente ?? 'gomets'
+  const lado = ladoDeLaVista(entrada.orientacion, ladoSesion)
   const marcadores = useMemo(
     () =>
       entrada.marcadores ??
-      (fuente === 'sinMarcadores' ? marcadoresSinMarcadores(entrada.orientacion) : marcadoresParaVista(modelo, entrada.orientacion, (a) => fuenteDe(a) === fuente)),
-    [entrada.marcadores, modelo, entrada.orientacion, fuente],
+      (fuente === 'sinMarcadores' ? marcadoresSinMarcadores(entrada.orientacion) : marcadoresParaVista(modelo, entrada.orientacion, lado, (a) => fuenteDe(a) === fuente)),
+    [entrada.marcadores, modelo, entrada.orientacion, lado, fuente],
   )
-  const modeloVista = useMemo(() => modeloDeVista(modelo, marcadores, entrada.orientacion), [modelo, marcadores, entrada.orientacion])
+  const modeloVista = useMemo(() => modeloDeVista(modelo, marcadores, entrada.orientacion, lado), [modelo, marcadores, entrada.orientacion, lado])
   const vista = useVista({
     video: entrada.video,
     orientacion: entrada.orientacion,

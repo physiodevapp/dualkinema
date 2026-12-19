@@ -3644,6 +3644,78 @@ describe('glosario', () => {
   })
 })
 
+describe('dos perfiles: cada vista sigue los gomets de su pierna (Kinema 1B)', () => {
+  // A = «verde» (la persona mira a la derecha: la cámara ve la pierna derecha) y B = «rojo», de perfil mirando a la
+  // izquierda (como la cámara del otro flanco: ve la pierna izquierda). Antes, B tomaba el lado de A: rotulaba y exportaba
+  // como «derecha» los gomets de la pierna izquierda que ve (decisión de Edu, 19-12-2026: cada cámara, su pierna).
+  let p
+  before(async () => {
+    ;({ p } = await seguirVideo(videos.verde, { ancho: 1280 }))
+    await abrirPestana(p, 'video')
+    await p.getByTestId('archivo-segunda-vista').setInputFiles(videos.rojo.ruta)
+    await p.getByRole('button', { name: 'Mira a la izquierda' }).click()
+    await p.getByTestId('conmutador-vista').waitFor()
+    await p.getByTestId('vista-B').click()
+    await esperarQuieto(p)
+    await abrirPestana(p, 'marcar')
+  })
+  after(() => p?.close())
+
+  it('B marca los gomets de la pierna izquierda (la que ve su cámara) y mide la rodilla izquierda', async () => {
+    assert.match(await p.getByText(/^pierna (izquierda|derecha)/).innerText(), /^pierna izquierda \(la que ve la cámara\)$/)
+    assert.match(await p.getByTestId('panel-grafica').innerText(), /RODILLA IZQUIERDA/i)
+  })
+
+  it('A sigue con la pierna derecha y su flexión real', async () => {
+    await p.getByTestId('vista-A').click()
+    await esperarQuieto(p)
+    assert.match(await p.getByText(/^pierna (izquierda|derecha)/).innerText(), /^pierna derecha \(la que ve la cámara\)$/)
+    await irAFrame(p, 60)
+    assert.ok(Math.abs((await leerAngulo(p)) - videos.verde.verdad[60].flexion) < TOLERANCIA_GRADOS)
+  })
+
+  it('B seguida: la comparación rotula cada pierna y el CSV de B exporta la rodilla izquierda con sus gomets', async () => {
+    await p.getByTestId('vista-B').click()
+    await esperarQuieto(p)
+    await irAFrame(p, 0)
+    await marcarTres(p, videos.rojo.verdad[0].ps)
+    const aviso = await seguirHastaElFinal(p)
+    assert.match(aviso, /completado hasta el final del vídeo, sin huecos/, `aviso: «${aviso}»`)
+    assert.match(await p.getByTestId('comparacion-vista-A').innerText(), /^A · Rodilla derecha/)
+    assert.match(await p.getByTestId('comparacion-vista-B').innerText(), /^B · Rodilla izquierda/)
+    const flancos = await p.getByTestId('aviso-flancos-2d').innerText()
+    assert.doesNotMatch(flancos, /la misma pierna/)
+    assert.match(flancos, /su pierna/)
+    await abrirPestana(p, 'analisis')
+    const [descarga] = await Promise.all([p.waitForEvent('download'), p.getByTestId('panel-exportar').getByTestId('descargar-csv').click()])
+    assert.match(descarga.suggestedFilename(), /rodilla_sagital_izq/)
+    const { readFile } = await import('node:fs/promises')
+    const { cabecera } = leerCsv(await readFile(await descarga.path(), 'utf8'))
+    const fila = (clave) => cabecera.find((l) => l.startsWith(`# ${clave};`)) ?? ''
+    assert.match(fila('articulación'), /Rodilla izquierda/)
+    assert.match(fila('marcadores'), /trocanter_izq = Trocánter mayor \(izquierda\)/)
+    assert.doesNotMatch(fila('marcadores'), /_der|derech/)
+  })
+
+  it('se guarda con los gomets de cada pierna y al recuperar B sigue siendo la rodilla izquierda', async () => {
+    await esperarGuardado(p, videos.verde.verdad.length + videos.rojo.verdad.length)
+    await p.reload()
+    await p.setInputFiles('input[type=file]', videos.verde.ruta)
+    await p.getByRole('heading', { name: 'Ya has trabajado con este vídeo' }).waitFor({ timeout: 20000 })
+    await p.getByRole('button', { name: 'Recuperar el trabajo' }).click()
+    await p.getByTestId('faltan-videos').waitFor({ timeout: 20000 })
+    await elegirArchivoDesde(p, p.getByRole('button', { name: 'Elegir el vídeo que falta' }), videos.rojo.ruta)
+    await p.getByTestId('conmutador-vista').waitFor({ timeout: 20000 })
+    await esperarQuieto(p)
+    await p.getByTestId('vista-B').click()
+    await esperarQuieto(p)
+    await abrirPestana(p, 'marcar')
+    assert.match(await p.getByText(/^pierna (izquierda|derecha)/).innerText(), /^pierna izquierda \(la que ve la cámara\)$/)
+    assert.match(await p.getByTestId('panel-grafica').innerText(), /RODILLA IZQUIERDA/i)
+    assert.ok(Number.isFinite(await leerAngulo(p)), 'B tiene ángulo tras recuperar')
+  })
+})
+
 describe('dos vistas: el FPPA de la rodilla en la vista de frente', () => {
   // A = «verde» (perfil, la persona mira a la derecha: pierna derecha) y B = «frontal» (la misma pierna de frente, con
   // gomets en el muslo proximal, el centro de la rodilla y el centro del tobillo, y un valgo real de 0 → 20 → 0°).
@@ -3711,7 +3783,7 @@ describe('dos vistas: el FPPA de la rodilla en la vista de frente', () => {
     assert.deepEqual(c.vistas[0].marcadores, ['trocanter_der', 'epicondilo_femoral_der', 'maleolo_der'])
     assert.deepEqual(c.vistas[1].marcadores, ['muslo_proximal_der', 'centro_rodilla_der', 'centro_tobillo_der'])
     // El modelo de la sesión lleva también lo sin marcadores de perfil y de frente (fase 5), aunque estas vistas solo
-    // siguen gomets.
+    // siguen gomets, y al final lo de perfil de la otra pierna (Kinema 1B: para una vista de perfil del otro flanco).
     assert.deepEqual(c.modelo.articulaciones.map((a) => a.id), [
       'rodilla_sagital_der',
       'rodilla_frontal_der',
@@ -3731,6 +3803,14 @@ describe('dos vistas: el FPPA de la rodilla en la vista de frente', () => {
       'pose_hombro_frontal_der',
       'pose_hombro_frontal_izq',
       'pose_cabeza_frontal',
+      'rodilla_sagital_izq',
+      'pose_rodilla_sagital_izq',
+      'pose_cadera_sagital_izq',
+      'pose_tobillo_sagital_izq',
+      'pose_tronco_sagital_izq',
+      'pose_hombro_sagital_izq',
+      'pose_codo_sagital_izq',
+      'pose_cabeza_sagital_izq',
     ])
     await p.reload()
     await p.setInputFiles('input[type=file]', videos.frontal.ruta)

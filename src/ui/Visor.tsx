@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
-import { conRodillaFrontal, modeloRodilla3 } from '../core/articulaciones/catalogo'
-import { marcadoresParaVista } from '../core/articulaciones/modeloVista'
+import { conRodillaFrontal, conRodillaSagital, modeloRodilla3, type Lado } from '../core/articulaciones/catalogo'
+import { ladoDeLaVista, marcadoresParaVista } from '../core/articulaciones/modeloVista'
 import { conPose, fuenteDe, marcadoresSinMarcadores, type Fuente } from '../core/pose/catalogo'
 import type { OrientacionVista } from '../core/geometria/canonico'
 import { AJUSTES_FILTRO_DEFECTO, type AjustesFiltro } from '../core/filtros/tramos'
@@ -43,6 +43,7 @@ interface PropsAnfitriones {
   readonly entradas: readonly EntradaVista[]
   readonly acumuladas: readonly VistaViva[]
   readonly modelo: ModeloMarcadores
+  readonly lado: Lado
   readonly filtro: AjustesFiltro
   readonly avisoInicial?: string
   readonly activaId: string
@@ -52,12 +53,13 @@ interface PropsAnfitriones {
 }
 
 /** Una vista dentro de otra: cada una con sus hooks, y el último nivel pinta con todas. */
-function Anfitriones({ entradas, acumuladas, modelo, filtro, avisoInicial, activaId, alCambiarFrame, alUsarFuente, children }: PropsAnfitriones) {
+function Anfitriones({ entradas, acumuladas, modelo, lado, filtro, avisoInicial, activaId, alCambiarFrame, alUsarFuente, children }: PropsAnfitriones) {
   const [primera, ...resto] = entradas
   return (
     <AnfitrionVista
       entrada={primera!}
       modelo={modelo}
+      ladoSesion={lado}
       filtro={filtro}
       avisoInicial={avisoInicial}
       activa={primera!.id === activaId}
@@ -70,6 +72,7 @@ function Anfitriones({ entradas, acumuladas, modelo, filtro, avisoInicial, activ
             entradas={resto}
             acumuladas={[...acumuladas, vista]}
             modelo={modelo}
+            lado={lado}
             filtro={filtro}
             activaId={activaId}
             alCambiarFrame={alCambiarFrame}
@@ -97,8 +100,15 @@ export default function Visor({ vistas, sesion, modelo: modeloGuardado, filtro, 
   // vista de frente, para que no cambie al añadirla (lo de cada vista depende de él).
   // Fase 5: también lo sin marcadores (`conPose`: los 12 puntos del modelo, los puntos medios y las articulaciones de perfil
   // y de frente), para que no cambie al detectar el cuerpo; una vista con gomets no los sigue hasta que se detecta en ella.
+  // Kinema 1B: también lo de perfil de la otra pierna (gomets y sin marcadores), al final para no cambiar el orden de lo
+  // guardado. Con dos vistas de perfil, una en cada flanco, cada cámara sigue los gomets de la pierna que ve
+  // (`ladoDeLaVista`); antes la B seguía la de la A y la rotulaba y exportaba con el lado de la A.
   const lado = ladoDeVista(vistas[0]!.orientacion)
-  const modelo = useMemo(() => conPose(conRodillaFrontal(modeloGuardado ?? modeloRodilla3(lado), lado), lado), [modeloGuardado, lado])
+  const modelo = useMemo(() => {
+    const otro: Lado = lado === 'der' ? 'izq' : 'der'
+    const deA = conPose(conRodillaFrontal(modeloGuardado ?? modeloRodilla3(lado), lado), lado)
+    return conPose(conRodillaSagital(deA, otro), otro)
+  }, [modeloGuardado, lado])
   const recuperada = !!vistas[0]!.inicial
   const cursor = useCursorComun(vistas[0]!.id)
   // El desfase y la sincronía de cada vista cambian al sincronizar: se guardan aquí, sobre lo que traía cada vista.
@@ -123,12 +133,12 @@ export default function Visor({ vistas, sesion, modelo: modeloGuardado, filtro, 
         const pose = anadidas.has(`${v.id}|sinMarcadores`)
         const gomets = anadidas.has(`${v.id}|gomets`)
         if (!pose && !gomets) return conSinc
-        const deGomets = () => marcadoresParaVista(modelo, v.orientacion, (a) => fuenteDe(a) === 'gomets')
+        const deGomets = () => marcadoresParaVista(modelo, v.orientacion, ladoDeLaVista(v.orientacion, lado), (a) => fuenteDe(a) === 'gomets')
         const propios = v.marcadores ?? (v.fuente === 'sinMarcadores' ? marcadoresSinMarcadores(v.orientacion) : deGomets())
         const nuevos = [...(pose ? marcadoresSinMarcadores(v.orientacion) : []), ...(gomets ? deGomets() : [])].filter((id) => !propios.includes(id))
         return nuevos.length ? { ...conSinc, marcadores: [...propios, ...nuevos] } : conSinc
       }),
-    [vistas, sinc, anadidas, modelo],
+    [vistas, sinc, anadidas, modelo, lado],
   )
   // Un solo filtro para toda la sesión: las vistas se comparan con el mismo corte y se guarda uno (cada vista lo limita a
   // 0,4·sus fps). Vive aquí, como la sincronía, y no en cada vista: antes cada una tenía el suyo y solo se guardaba el de A.
@@ -157,6 +167,7 @@ export default function Visor({ vistas, sesion, modelo: modeloGuardado, filtro, 
       entradas={entradas}
       acumuladas={[]}
       modelo={modelo}
+      lado={lado}
       filtro={ajustes}
       avisoInicial={avisoInicial}
       activaId={cursor.activaId}
