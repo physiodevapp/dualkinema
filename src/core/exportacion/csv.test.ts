@@ -61,10 +61,18 @@ describe('construirCsv', () => {
     expect(construirCsv(datos(false), 'internacional').startsWith('# aviso,"Ángulos estimados, sin validación clínica"')).toBe(true)
   })
 
+  it('validez: una grabación cortada no es válida aunque no falte nada', () => {
+    const d = datos(false)
+    const csv = construirCsv({ ...d, meta: { ...d.meta, cortada: { motivo: 'la cámara se ha cerrado', segundos: 0.3 } } })
+    expect(filas(csv)[1]).toMatch(/^# validez;"no válida: grabación cortada a los 0,3 s \(la cámara se ha cerrado\);/)
+  })
+
   it('empieza con BOM, cabecera con # y una fila por frame', () => {
     const csv = construirCsv(datos(false))
     expect(filas(csv)[0]).toBe('# aviso;Ángulos estimados, sin validación clínica')
-    expect(filas(csv)[1]).toBe('# dualkinema;exportación de análisis cinemático')
+    // Después del aviso, la validez de cada ángulo (Kinema 1B, paso 3): estos datos van a 10 fps y duran 0,3 s.
+    expect(filas(csv)[1]).toBe('# validez;"no válida: vídeo a 10 fps (mínimo 25); solo 0,2 s seguidos (mínimo 1 s)"')
+    expect(filas(csv)[2]).toBe('# dualkinema;exportación de análisis cinemático')
     expect(csv.startsWith(BOM + '# aviso')).toBe(true)
     expect(cuerpo(csv)).toHaveLength(4)
     expect(filas(csv).some((l) => l.startsWith('# archivo;sentadilla.mp4'))).toBe(true)

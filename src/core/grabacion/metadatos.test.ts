@@ -25,6 +25,13 @@ describe('metadatos de la grabación', () => {
     expect(leerMetadatos(JSON.stringify({ ...m, camara: { retrasoMs: 'x', cotaMs: 1 } }))).toEqual(m)
   })
 
+  it('cortada: ida y vuelta; rota, se lee el resto sin ella', () => {
+    const conCorte: MetadatosGrabacion = { ...m, cortada: { motivo: 'la cámara se ha cerrado', segundos: 3.4 } }
+    expect(leerMetadatos(textoMetadatos(conCorte))).toEqual(conCorte)
+    expect(leerMetadatos(JSON.stringify({ ...m, cortada: { motivo: 'x', segundos: -1 } }))).toEqual(m)
+    expect(leerMetadatos(JSON.stringify({ ...m, cortada: { segundos: 2 } }))).toEqual(m)
+  })
+
   it('con los sensores: ida y vuelta; rotos, se lee el resto sin ellos', () => {
     const conSensores: MetadatosGrabacion = {
       ...m,

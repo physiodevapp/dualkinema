@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { OrientacionVista } from '../core/geometria/canonico'
-import type { DatosDoble } from '../core/grabacion/metadatos'
+import type { CorteGrabacion, DatosDoble } from '../core/grabacion/metadatos'
 import { nombreGrabacion } from '../core/grabacion/revision'
 import { aMiReloj, ESPERA_CONFIRMACION_MS, MARGEN_PREPARAR_MS, motivoNoPreparado, vistasCompatibles } from '../core/sala/doble'
 import type { Mensaje, MotivoCancelar } from '../core/sala/protocolo'
@@ -137,8 +137,11 @@ export function useGrabacionDoble(
   }, [])
 
   const terminar = useCallback(
-    /** `aviso`: por qué se ha parado antes de tiempo (se guarda lo grabado hasta ahí). */
-    async (id: string, arranque: number, aviso?: string) => {
+    /**
+     * `aviso`: por qué se ha parado antes de tiempo (se guarda lo grabado hasta ahí); `corte`: lo mismo para los metadatos
+     * del vídeo, que así no se da por válido al analizarlo (Kinema 1B, paso 3).
+     */
+    async (id: string, arranque: number, aviso?: string, corte?: CorteGrabacion) => {
       limpiar()
       callar()
       const g = grabadora.current
@@ -148,7 +151,7 @@ export function useGrabacionDoble(
       const plan = pitidos.current
       pitidos.current = null
       try {
-        const t = await g.parar()
+        const t = await g.parar(corte)
         const analisis = await analizarGrabacion(t.archivo).catch(() => null)
         const oidos = plan ? await buscarPitidos(t.archivo, plan.propio, plan.otro).catch(() => null) : null
         const oida = (d: { calidad: number } | null | undefined) => (d && d.calidad >= CALIDAD_PITIDO_MINIMA ? 1 : 0)
@@ -234,8 +237,10 @@ export function useGrabacionDoble(
           g.error.catch((e: unknown) => {
             if (grabadora.current !== g) return
             vivo.current.sala.enviar({ tipo: 'cancelar', grabacion: id, motivo: 'fallo' })
-            suceso({ tipo: 'cortada', segundos: Math.round((ahora() - arranque) / 100) / 10 })
-            void terminar(id, arranque, `La grabación se ha interrumpido (${e instanceof Error ? e.message : String(e)}): se guarda lo grabado hasta ahí.`)
+            const segundos = Math.round((ahora() - arranque) / 100) / 10
+            const motivo = e instanceof Error ? e.message : String(e)
+            suceso({ tipo: 'cortada', segundos })
+            void terminar(id, arranque, `La grabación se ha interrumpido (${motivo}): se guarda lo grabado hasta ahí, marcado como no válido. Repite la toma.`, { motivo, segundos })
           })
         } catch (e) {
           vivo.current.sala.enviar({ tipo: 'cancelar', grabacion: id, motivo: 'fallo' })
@@ -289,7 +294,10 @@ export function useGrabacionDoble(
           // enseguida (antes seguía hasta su hora o hasta «Parar»; cambiado a petición del usuario el 13-11).
           else if (f.f === 'grabando') {
             suceso({ tipo: 'parada-otro' })
-            void terminar(f.id, f.arranque, 'Parado porque al otro móvil se le ha cortado la grabación: lo grabado hasta aquí se guarda. Repite la toma.')
+            void terminar(f.id, f.arranque, 'Parado porque al otro móvil se le ha cortado la grabación: lo grabado hasta aquí se guarda, marcado como no válido. Repite la toma.', {
+              motivo: 'parado porque al otro móvil se le cortó la grabación',
+              segundos: Math.round((ahora() - f.arranque) / 100) / 10,
+            })
           }
         } else if (m.tipo === 'parar' && 'id' in f && f.id === m.grabacion) {
           if (f.f === 'grabando') void terminar(f.id, f.arranque)

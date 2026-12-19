@@ -35,6 +35,19 @@ export interface MetadatosGrabacion {
    * si el móvil se movió. Se escribe al cerrar el archivo. Opcional: sin sensores (o anterior a la fase 6) no va.
    */
   readonly sensores?: Sensores
+  /**
+   * La grabación se cortó antes de tiempo (Kinema 1B, paso 3): la cámara dejó de dar imagen, la app pasó a segundo plano
+   * o se paró porque al otro móvil se le cortó. Se escribe al cerrar el archivo. Con ella, las medidas de la vista no son
+   * válidas. Opcional: una grabación completa no la lleva.
+   */
+  readonly cortada?: CorteGrabacion
+}
+
+/** Por qué y cuándo se cortó una grabación. */
+export interface CorteGrabacion {
+  readonly motivo: string
+  /** Segundos grabados hasta el corte. */
+  readonly segundos: number
 }
 
 /** Lo que añade una grabación doble. Los instantes, en ms del reloj de la sala de ese móvil (`performance.now()`). */
@@ -79,6 +92,7 @@ export function leerMetadatos(texto: string | null | undefined): MetadatosGrabac
   const c = o.camara as Record<string, unknown> | null | undefined
   const camara = c && finito(c.retrasoMs) && finito(c.cotaMs) && c.cotaMs >= 0 ? { retrasoMs: c.retrasoMs, cotaMs: c.cotaMs } : null
   const sensores = leerSensores(o.sensores)
+  const cortada = leerCorte(o.cortada)
   return {
     app: APP_METADATOS,
     formato: o.formato as number,
@@ -88,7 +102,16 @@ export function leerMetadatos(texto: string | null | undefined): MetadatosGrabac
     ...(doble ? { doble } : {}),
     ...(camara ? { camara } : {}),
     ...(sensores ? { sensores } : {}),
+    ...(cortada ? { cortada } : {}),
   }
+}
+
+/** El corte de una grabación; null si no hay o no se entiende. */
+export function leerCorte(v: unknown): CorteGrabacion | null {
+  if (typeof v !== 'object' || v === null) return null
+  const o = v as Record<string, unknown>
+  if (typeof o.motivo !== 'string' || !finito(o.segundos) || o.segundos < 0) return null
+  return { motivo: o.motivo, segundos: o.segundos }
 }
 
 const finito = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)

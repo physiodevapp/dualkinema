@@ -28,5 +28,12 @@ describe('CSV de los ciclos de marcha', () => {
     expect(lineas).toContain('# en cinta,sí')
     expect(lineas.some((l) => l.startsWith('# longitud'))).toBe(false)
     expect(lineas).toContain('# ciclo 2,"3.200 s a 4.300 s, despegue 3.900 s"')
+    // Sin validez (la marcha en 3D), no hay fila.
+    expect(lineas[1]).toBe('# dualkinema,ciclos de marcha')
+    // Con ella, detrás del aviso (Kinema 1B, paso 3).
+    const con = (validez: Parameters<typeof construirCsvMarcha>[0]['validez']) =>
+      construirCsvMarcha({ archivo: 'marcha.mp4', exportado: '2026-11-13', articulacion: { id: 'r', nombre: 'R' }, cero: null, corteHz: 6, analisis, validez }, 'internacional').split('\r\n')[1]
+    expect(con([])).toBe('# validez,válida')
+    expect(con([{ tipo: 'ciclos', ciclos: 2 }])).toBe('# validez,no válida: 2 ciclos válidos (mínimo 3)')
   })
 })

@@ -1,5 +1,7 @@
 import type { CeroReferencia } from '../articulaciones/cero'
 import type { MuestraAngulo } from '../articulaciones/calculo'
+import { textoValidez, validarAngulo } from '../articulaciones/validez'
+import type { CorteGrabacion } from '../grabacion/metadatos'
 import { distanciaPx, incertidumbreEscala, metrosPorPx, type CalibracionVista } from '../calibracion/escala'
 import type { VelocidadMarcador } from '../filtros/derivadas'
 import type { TrayectoriaFiltrada } from '../filtros/tramos'
@@ -102,6 +104,8 @@ export interface DatosExportacion {
     readonly exportado: string
     /** La última detección sin marcadores de la vista (fase 5), si la hubo. */
     readonly deteccion?: DeteccionPose | null
+    /** La grabación se cortó antes de tiempo (sus metadatos): sus medidas no son válidas (Kinema 1B, paso 3). */
+    readonly cortada?: CorteGrabacion | null
   }
 }
 
@@ -190,8 +194,14 @@ const orientacionTexto = (o: OrientacionVista) =>
 function cabecera(d: DatosExportacion, e: Estilo): [string, string][] {
   const n = (v: number, dec: number) => numero(v, dec, e)
   const m = d.meta
+  // Justo después del aviso: si cada medida se puede dar por válida (Kinema 1B, paso 3), con su motivo si no.
+  const validez: [string, string][] = d.angulos.map((a) => [
+    'validez',
+    `${d.angulos.length > 1 ? `${a.id}: ` : ''}${textoValidez(validarAngulo(a.crudo, d.tiempos, m.cortada ?? null))}`,
+  ])
   const filas: [string, string][] = [
     FILA_AVISO_CSV,
+    ...validez,
     ['dualkinema', 'exportación de análisis cinemático'],
     ['exportado', m.exportado],
     ['archivo', m.archivo],

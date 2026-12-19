@@ -6,6 +6,7 @@ import { derivadasAngulares, type Derivadas, type VelocidadMarcador } from '../f
 import { comoMuestras, type TrayectoriaFiltrada } from '../filtros/tramos'
 import type { OrientacionVista } from '../geometria/canonico'
 import type { DeteccionPose, IdMarcador, Marcador, Muestra2D } from '../modelo/tipos'
+import type { CorteGrabacion } from '../grabacion/metadatos'
 import { fuenteDe } from '../pose/catalogo'
 import { angulosPorFrame, type AnguloExportado, type DatosExportacion, type SincronizacionExportada } from './csv'
 
@@ -40,6 +41,8 @@ export interface EntradaDatosCsv {
     readonly alto: number
     readonly rotacion: number
     readonly duracion: number
+    /** La grabación se cortó antes de tiempo (sus metadatos): sus medidas no son válidas. */
+    readonly cortada?: CorteGrabacion | null
   }
   readonly est: { readonly fpsMedio: number; readonly variable: boolean }
   /** Corte pedido (Hz); el aplicado va en `filtrado.corte`. */
@@ -147,6 +150,7 @@ export function datosCsv(e: EntradaDatosCsv): DatosExportacion {
       corteEfectivoHz: e.filtrado.corte,
       exportado: e.exportado,
       ...(e.deteccion ? { deteccion: e.deteccion } : {}),
+      ...(e.info.cortada ? { cortada: e.info.cortada } : {}),
     },
   }
 }

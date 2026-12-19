@@ -244,6 +244,7 @@ export function useVista({
     constancia,
     seriesSegmentos,
     instantesInterpolados,
+    validez,
   } = useAnalisis({
     series,
     version,
@@ -256,6 +257,7 @@ export function useVista({
     siguiendo,
     ajustes: filtro,
     cerosIniciales: cerosGuardados,
+    cortada: info.cortada,
   })
   // ---- Escala ----
   const empezarEscala = () => {
@@ -506,6 +508,8 @@ export function useVista({
     constancia,
     seriesSegmentos,
     instantesInterpolados,
+    /** ¿Se puede dar por válida la medida de la articulación que se mira? (Kinema 1B, paso 3.) */
+    validez,
     empezarEscala,
     rellenarHuecosCortos,
     quitarInterpolados,

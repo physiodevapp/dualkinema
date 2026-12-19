@@ -7,6 +7,7 @@ import type { AnalisisMarcha } from '../marcha/analisis'
 import { PUNTOS_CICLO } from '../marcha/ciclos'
 import { BOM, celda, ESTILOS, numero, type FormatoCsv } from './csv'
 import { FILA_AVISO_CSV } from './aviso'
+import { textoMotivo, type MotivoInvalidez } from '../articulaciones/validez'
 
 export interface DatosCsvMarcha {
   readonly archivo: string
@@ -18,6 +19,11 @@ export interface DatosCsvMarcha {
   readonly analisis: Pick<AnalisisMarcha, 'ciclos' | 'media' | 'parametros'>
   /** Líneas de cabecera de más (la marcha en 3D: los parámetros de los dos pies), detrás de los parámetros. */
   readonly extra?: readonly (readonly [string, string])[]
+  /**
+   * Por qué los parámetros no son válidos (Kinema 1B, paso 3; vacío = válidos): va en la fila «validez», detrás del aviso.
+   * Sin ella (la marcha en 3D), no hay fila.
+   */
+  readonly validez?: readonly MotivoInvalidez[]
 }
 
 export function construirCsvMarcha(d: DatosCsvMarcha, formato: FormatoCsv = 'es'): string {
@@ -28,6 +34,7 @@ export function construirCsvMarcha(d: DatosCsvMarcha, formato: FormatoCsv = 'es'
   const usados = a.ciclos.filter((c) => !c.descarte && !c.excluido && c.curva)
   const cab: [string, string][] = [
     FILA_AVISO_CSV,
+    ...(d.validez ? [['validez', d.validez.length ? `no válida: ${d.validez.map(textoMotivo).join('; ')}` : 'válida'] as [string, string]] : []),
     ['dualkinema', 'ciclos de marcha'],
     ['exportado', d.exportado],
     ['archivo', d.archivo],
