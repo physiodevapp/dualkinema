@@ -10,6 +10,7 @@ import type { Articulacion3D } from '../tresd/angulos3d'
 import type { Calibracion3D } from '../tresd/calibracion3d'
 import type { Trayectorias3D } from '../tresd/puntos3d'
 import { BOM, celda, ESTILOS, numero, type FormatoCsv } from './csv'
+import { FILA_AVISO_CSV } from './aviso'
 
 export interface DatosCsv3D {
   readonly tr: Trayectorias3D
@@ -28,6 +29,7 @@ export function construirCsv3D(d: DatosCsv3D, formato: FormatoCsv = 'es'): strin
   const u = d.tr.enMetros ? 'm' : 'u'
   const c = d.calibracion
   const cabecera: [string, string][] = [
+    FILA_AVISO_CSV,
     ['dualkinema', '3D calibrado con la persona'],
     ['calibración', `${c.fecha} · error de reproyección mediano ${n(c.errorMediano, 2)} px`],
     ['escala', c.escalaDe === 'cinta' ? 'distancia entre móviles con cinta' : c.escalaDe === 'estatura' ? 'estatura' : 'sin escala (u = distancia entre móviles)'],

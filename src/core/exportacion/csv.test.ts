@@ -57,13 +57,15 @@ const filas = (csv: string) => csv.replace(BOM, '').split('\r\n').filter((l) => 
 const cuerpo = (csv: string) => filas(csv).filter((l) => !l.startsWith('#')).slice(1)
 
 describe('construirCsv', () => {
-  it('formato es: empieza con BOM; internacional: sin BOM, la primera línea empieza por #', () => {
-    expect(construirCsv(datos(false), 'internacional').startsWith('# dualkinema')).toBe(true)
+  it('formato es: empieza con BOM; internacional: sin BOM, la primera línea es el aviso clínico', () => {
+    expect(construirCsv(datos(false), 'internacional').startsWith('# aviso,"Ángulos estimados, sin validación clínica"')).toBe(true)
   })
 
   it('empieza con BOM, cabecera con # y una fila por frame', () => {
     const csv = construirCsv(datos(false))
-    expect(csv.startsWith(BOM + '# dualkinema')).toBe(true)
+    expect(filas(csv)[0]).toBe('# aviso;Ángulos estimados, sin validación clínica')
+    expect(filas(csv)[1]).toBe('# dualkinema;exportación de análisis cinemático')
+    expect(csv.startsWith(BOM + '# aviso')).toBe(true)
     expect(cuerpo(csv)).toHaveLength(4)
     expect(filas(csv).some((l) => l.startsWith('# archivo;sentadilla.mp4'))).toBe(true)
   })

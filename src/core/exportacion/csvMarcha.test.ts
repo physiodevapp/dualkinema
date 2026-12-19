@@ -24,6 +24,7 @@ describe('CSV de los ciclos de marcha', () => {
     expect(datos[0]).toBe('ciclo_pct,media_grados,de_grados,ciclo_1_grados,ciclo_2_grados')
     expect(datos).toHaveLength(102)
     expect(datos[51]).toBe('50,51.000,,50.000,52.000')
+    expect(lineas[0]).toBe('# aviso,"Ángulos estimados, sin validación clínica"')
     expect(lineas).toContain('# en cinta,sí')
     expect(lineas.some((l) => l.startsWith('# longitud'))).toBe(false)
     expect(lineas).toContain('# ciclo 2,"3.200 s a 4.300 s, despegue 3.900 s"')

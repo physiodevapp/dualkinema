@@ -8,6 +8,7 @@ import type { Lado } from '../articulaciones/catalogo'
 import { G, type ResultadoCinetica } from '../cinetica/dinamica'
 import { ARTICULACIONES_CINETICA, picos, repartoPeso } from '../cinetica/resumen'
 import { BOM, celda, ESTILOS, numero, type FormatoCsv } from './csv'
+import { FILA_AVISO_CSV } from './aviso'
 
 export interface DatosCsvCinetica {
   readonly exportado: string
@@ -37,6 +38,7 @@ export function construirCsvCinetica(d: DatosCsvCinetica, formato: FormatoCsv = 
   const r = d.resultado
   const p = picos(r, 'sagital')
   const cab: [string, string][] = [
+    FILA_AVISO_CSV,
     ['dualkinema', 'cinética estimada (sin plataforma de fuerzas)'],
     ['exportado', d.exportado],
     [

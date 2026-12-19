@@ -5,6 +5,7 @@
 import type { TramoEstatico } from '../articulaciones/cero'
 import { rango, type SeriesCervicales } from '../cervical/sesion'
 import { BOM, celda, ESTILOS, numero, type FormatoCsv } from './csv'
+import { FILA_AVISO_CSV } from './aviso'
 
 export interface DatosCsvCervical {
   readonly archivo: string
@@ -28,6 +29,7 @@ export function construirCsvCervical(d: DatosCsvCervical, formato: FormatoCsv = 
   const e = ESTILOS[formato]
   const n = (v: number | undefined, dec: number) => numero(v, dec, e)
   const cab: [string, string][] = [
+    FILA_AVISO_CSV,
     ['dualkinema', 'cervical: orientación de la cabeza respecto al neutro'],
     ['exportado', d.exportado],
     ['archivo', d.archivo],

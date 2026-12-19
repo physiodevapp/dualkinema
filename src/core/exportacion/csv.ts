@@ -7,6 +7,7 @@ import type { OrientacionVista } from '../geometria/canonico'
 import type { DeteccionPose, IdMarcador, Muestra2D, Sincronia } from '../modelo/tipos'
 import { compararConEvento, precisionDelMetodo, seComprueba } from '../sincronia/audio'
 import { ajusteManual, desfaseDeEvento } from '../sincronia/evento'
+import { FILA_AVISO_CSV } from './aviso'
 
 /*
  * Exportación CSV (paso 7 de la fase 2, decisión D7). Una fila por frame, con
@@ -190,6 +191,7 @@ function cabecera(d: DatosExportacion, e: Estilo): [string, string][] {
   const n = (v: number, dec: number) => numero(v, dec, e)
   const m = d.meta
   const filas: [string, string][] = [
+    FILA_AVISO_CSV,
     ['dualkinema', 'exportación de análisis cinemático'],
     ['exportado', m.exportado],
     ['archivo', m.archivo],

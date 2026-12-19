@@ -11,6 +11,14 @@ export interface EntradaGlosario {
 
 export const ENTRADAS: readonly EntradaGlosario[] = [
   {
+    id: 'aviso-clinico',
+    titulo: 'Ángulos estimados, sin validación clínica',
+    texto: [
+      'Los ángulos que da la app, y lo que sale de ellos (velocidades, ciclos de marcha, cervical, 3D, esqueleto y cinética), se estiman a partir del vídeo. Todavía no se han comparado con un sistema de referencia, como un laboratorio de análisis del movimiento, para esa medida y ese uso.',
+      'Por eso el aviso sale junto a cada resultado, también al reabrir una sesión, y en la primera línea de cada CSV y del informe copiado. No sustituye al juicio clínico. Se quitará de una medida cuando haya evidencia para ella.',
+    ],
+  },
+  {
     id: 'angulo',
     titulo: 'Ángulo: sin cero y relativo',
     texto: [

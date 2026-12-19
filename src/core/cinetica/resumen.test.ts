@@ -37,6 +37,7 @@ describe('cinética: resumen', () => {
   it('el CSV: una fila por frame, celdas vacías sin valor, la fuerza en % del peso y los convenios en la cabecera', () => {
     const texto = construirCsvCinetica({ exportado: '2026-11-14T10:00:00Z', resultado: r, modo: 'cuasiestatica', corteHz: 6 }, 'internacional')
     const lineas = texto.trim().split('\r\n')
+    expect(lineas[0]).toBe('# aviso,"Ángulos estimados, sin validación clínica"')
     expect(lineas.some((l) => l.startsWith('# momentos,') && l.includes('+ extensor'))).toBe(true)
     const i = lineas.findIndex((l) => l.startsWith('t_comun_s'))
     const col = lineas[i]!.split(',')
