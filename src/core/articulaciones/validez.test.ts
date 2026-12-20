@@ -96,6 +96,41 @@ describe('validez de un ángulo (Kinema 1B, paso 3)', () => {
     expect(v.motivos).toEqual([{ tipo: 'hueco', segundos: expect.closeTo(0.6, 9), t: t[101] }])
   })
 
+  // Kinema 1B, paso 4 (la ronda en 15ce9e0): tras un salto largo, el seguimiento suele perder el primer frame (la rodilla
+  // aparece lejos). Se leía «hueco de 3,04 s a los 13,01 s» y, al remarcar ese frame, «faltan imágenes: 3 s»: el motivo
+  // y el destino de «Ir al hueco» cambiaban con el seguimiento. Ahora dicen lo mismo en los dos casos.
+  it('faltan imágenes y el seguimiento pierde el frame de después del salto: el motivo es «faltan imágenes», como sin perderlo', () => {
+    // 30 fps, con 3 s sin imágenes entre los frames 230 y 231.
+    const t = conSalto(500, 231, 3)
+    const valores = t.map((x) => 45 + 40 * Math.sin(2 * Math.PI * 0.4 * x))
+    const perdido = validarAngulo(sin(valores, 231, 232), t, null)
+    const remarcado = validarAngulo(valores, t, null)
+    for (const v of [perdido, remarcado]) {
+      expect(v.motivos).toEqual([{ tipo: 'imagenes', segundos: expect.closeTo(3, 9), t: t[230] }])
+      expect(v.irA).toBe(t[230])
+    }
+    expect(textoValidez(perdido)).toBe(textoValidez(remarcado))
+    expect(textoValidez(perdido)).toBe('no válida: faltan imágenes: 3 s tras los 7,67 s (máximo 0,5 s)')
+  })
+
+  it('faltan imágenes y, después, un hueco largo del seguimiento: los dos motivos, sin contar dos veces el salto', () => {
+    // 3 s sin imágenes tras el frame 230 y 0,6 s (18 frames) sin ángulo a continuación.
+    const t = conSalto(500, 231, 3)
+    const v = validarAngulo(sin(t.map((x) => 45 + 40 * Math.sin(2 * Math.PI * 0.4 * x)), 231, 249), t, null)
+    expect(v.motivos).toEqual([
+      { tipo: 'imagenes', segundos: expect.closeTo(3, 9), t: t[230] },
+      { tipo: 'hueco', segundos: expect.closeTo(0.6, 9), t: t[231] },
+    ])
+    expect(v.irA).toBe(t[230])
+  })
+
+  it('un hueco largo del seguimiento con un salto pequeño dentro sigue siendo un hueco, con todo su tiempo', () => {
+    // 1 s (30 frames) sin ángulo desde el frame 100, con 0,1 s sin imágenes en medio.
+    const t = conSalto(300, 115, 0.1)
+    const v = validarAngulo(sin(sentadilla(300), 100, 130), t, null)
+    expect(v.motivos).toEqual([{ tipo: 'hueco', segundos: expect.closeTo(1.1, 9), t: t[100] }])
+  })
+
   it('un extremo junto a un salto en el tiempo no es válido (se va al otro lado); con un frame que falta, sí lo es', () => {
     // El máximo de la sentadilla (frame 45) es el último antes de un salto de 0,2 s (6 pasos).
     const valores = quieta(71)
