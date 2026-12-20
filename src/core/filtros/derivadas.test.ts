@@ -248,6 +248,56 @@ describe('velocidad y aceleración angulares', () => {
     expect(Number.isFinite(d.velocidad[85]!)).toBe(true)
   })
 
+  // Kinema 1B, paso 4: un salto en el tiempo de más de 2,5 pasos (SALTO_MAX_PASOS) parte el tramo del filtrado de cada
+  // marcador; el ángulo no se deriva a través de él. Tiempos limpios (sin la variación de `tiemposVariables`) para que
+  // el salto quede justo a un lado u otro del umbral.
+  const conSalto = (n: number, saltos: ReadonlyArray<readonly [number, number]>) =>
+    rango(n, (i) => (i + saltos.filter(([en]) => en <= i).reduce((s, [, pasos]) => s + pasos - 1, 0)) / FS)
+
+  it('un salto en el tiempo de más de 2,5 pasos corta la derivada: sin valor en sus dos bordes y, después, la real', () => {
+    const ts = conSalto(120, [[60, 2.6]])
+    const d = derivadasAngulares(rodilla, filtrar(ts), orientacion, FS)
+    for (const i of [59, 60]) {
+      expect(Number.isNaN(d.velocidad[i]!), `velocidad, frame ${i}`).toBe(true)
+      expect(Number.isNaN(d.aceleracion[i]!), `aceleración, frame ${i}`).toBe(true)
+    }
+    for (let i = 6; i < 114; i++) {
+      if (i >= 54 && i < 66) continue // los extremos de cada tramo: la reflexión del filtro
+      expect(Math.abs(d.velocidad[i]! - velReal(ts[i]!)), `frame ${i}`).toBeLessThan(1)
+      expect(Math.abs(d.aceleracion[i]! - acelReal(ts[i]!)), `frame ${i}`).toBeLessThan(3)
+    }
+  })
+
+  it('por debajo de 2,5 pasos el salto no corta: derivada continua y la real', () => {
+    const ts = conSalto(120, [[60, 2.4]])
+    const d = derivadasAngulares(rodilla, filtrar(ts), orientacion, FS)
+    for (let i = 6; i < 114; i++) expect(Math.abs(d.velocidad[i]! - velReal(ts[i]!)), `frame ${i}`).toBeLessThan(1)
+  })
+
+  it('tras un salto, lo mismo que el tramo solo (no sigue el spline del tramo anterior)', () => {
+    const ts = conSalto(120, [[60, 4]])
+    const d = derivadasAngulares(rodilla, filtrar(ts), orientacion, FS)
+    const solo = derivadasAngulares(rodilla, filtrar(ts.slice(60)), orientacion, FS)
+    const antes = derivadasAngulares(rodilla, filtrar(ts.slice(0, 60)), orientacion, FS)
+    for (let q = 0; q < 60; q++) {
+      expect(d.velocidad[60 + q]).toEqual(solo.velocidad[q])
+      expect(d.aceleracion[60 + q]).toEqual(solo.aceleracion[q])
+      expect(d.velocidad[q]).toEqual(antes.velocidad[q])
+    }
+  })
+
+  it('varios saltos, fps variable y un hueco de un marcador: cada tramo por su cuenta', () => {
+    // 30 fps con ±3 ms, dos saltos de 3 y 5 pasos y el tobillo perdido 10 frames entre ellos.
+    const ts = conSalto(200, [[50, 3], [150, 5]]).map((t, i) => t + 0.003 * Math.sin(i * 1.7))
+    const d = derivadasAngulares(rodilla, filtrar(ts, (id, i) => id === m.tobillo && i >= 95 && i < 105), orientacion, FS)
+    for (const i of [49, 50, 94, 105, 149, 150]) expect(Number.isNaN(d.velocidad[i]!), `frame ${i}`).toBe(true)
+    for (let i = 95; i < 105; i++) expect(Number.isNaN(d.velocidad[i]!), `frame ${i}`).toBe(true)
+    for (const i of [20, 40, 70, 85, 120, 140, 170, 190]) {
+      expect(Math.abs(d.velocidad[i]! - velReal(ts[i]!)), `frame ${i}`).toBeLessThan(1)
+      expect(Math.abs(d.aceleracion[i]! - acelReal(ts[i]!)), `frame ${i}`).toBeLessThan(3)
+    }
+  })
+
   it('sin uno de los marcadores no hay nada', () => {
     const ts = tiemposVariables(40)
     const porMarcador = filtrar(ts)
