@@ -186,7 +186,7 @@ export const ENTRADAS: readonly EntradaGlosario[] = [
     titulo: 'Reloj común entre los dos móviles',
     texto: [
       'Cada móvil cuenta el tiempo con su propio reloj, que empieza en otro momento. Para arrancar los dos a la vez hay que saber cuánto va por delante el del otro. Se mide como en NTP: un móvil manda la hora de su reloj, el otro anota cuándo la recibe y cuándo contesta, y el primero cuándo le llega la respuesta. Con esas cuatro marcas, el desfase real está a la fuerza en un intervalo, sin suponer nada de la red.',
-      '«± N ms» es la mitad de ese intervalo, juntando todos los intercambios recientes: el desfase de verdad está dentro, seguro (salvo que un reloj salte). Con la red de casa suele ser de unos pocos ms a unas decenas. Para arrancar a la vez basta de sobra; la sincronía fina de los vídeos la dará el pitido (con precisión de menos de 1 ms) y se comprueba con un evento visual.',
+      '«± N ms» es la mitad de ese intervalo, juntando todos los intercambios recientes: el desfase de verdad está dentro, seguro (salvo que un reloj salte). Con la red de casa suele ser de unos pocos ms a unas decenas. Para arrancar a la vez basta de sobra; la sincronía fina de los vídeos la dará el pitido (con una resolución de 1/10000 s) y se comprueba con un evento visual.',
       'La deriva es cuánto se separan los dos relojes con el tiempo (sus cristales no van exactamente igual): suele ser de 10 a 100 partes por millón, como mucho 3 ms en 30 s. Se mide (sale tras unos 20 s) y se muestra con su margen, pero no se corrige.',
     ],
   },
@@ -196,7 +196,7 @@ export const ENTRADAS: readonly EntradaGlosario[] = [
     texto: [
       'En la grabación con dos móviles, ya grabando, pita cada uno por turnos: el de perfil al segundo de empezar y el otro a los 2,5 s. Cada pitido son tres barridos cortos (de 2 a 5 kHz, 40 ms) con separaciones distintas, una forma que no se confunde con la voz, los pasos ni una palmada. Los dos vídeos oyen los dos pitidos: el propio de cerca y el del otro desde donde esté.',
       'Un sonido llega antes al micrófono más cercano (3 m de diferencia son 8,7 ms). Con un solo pitido ese retraso quedaría en el desfase; con dos, uno desde cada lado, el retraso suma en uno y resta en el otro: la media da el desfase de los vídeos sin él, y la diferencia da la distancia entre los móviles, que sirve de comprobación. No importa cuánto tarda en sonar cada altavoz: los dos micrófonos graban el mismo sonido.',
-      'Al parar, cada móvil busca los dos pitidos en su vídeo y dice si los ha oído, con su calidad (pico entre segundo pico; desde 3 se dan por buenos). Para que se oigan: volumen multimedia alto en los dos y nada de auriculares conectados (el sonido saldría por ellos). Como con el audio de la fase 3, no incluye el retardo entre el sonido y la imagen de cada móvil: se comprueba con un evento visual.',
+      'Al parar, cada móvil busca los dos pitidos en su vídeo y dice si los ha oído, con su calidad (pico entre segundo pico; desde 3 se dan por buenos). Para que se oigan: volumen multimedia alto en los dos y nada de auriculares conectados (el sonido saldría por ellos). La resolución del pitido es de 1/10000 s (0,1 ms, unas pocas muestras del sonido): es nominal, no un error medido en cada vídeo. Como con el audio de la fase 3, no incluye el retardo entre el sonido y la imagen de cada móvil: se comprueba con un evento visual.',
     ],
   },
   {
