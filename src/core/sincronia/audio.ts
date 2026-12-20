@@ -38,7 +38,10 @@ export function desfaseDeAudio(ref: Envolvente, vista: Envolvente, opciones?: Op
 /** Cómo queda anotada la sincronía al aplicar el audio. */
 export const sincroniaDeAudio = (r: ResultadoAudio): Sincronia => ({ metodo: 'audio', audio: { calidad: r.calidad, desfase: r.desfase } })
 
-/** Precisión del pitido de ida y vuelta (s): unas pocas muestras a 48 kHz. Como el audio, sin el retardo audio–imagen. */
+/**
+ * Resolución del pitido de ida y vuelta (s): unas pocas muestras a 48 kHz. Es nominal, no un error calculado para cada
+ * archivo (Kinema 1B: antes se mostraba como «± 0,1 ms»). Como el audio, sin el retardo audio–imagen.
+ */
 export const PRECISION_PITIDO_S = 0.0001
 
 /**

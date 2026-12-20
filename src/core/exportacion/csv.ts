@@ -137,10 +137,10 @@ function filasSincronia(x: SincronizacionExportada, n: (v: number, d: number) =>
   } else if (seComprueba(s)) {
     const precision = precisionDelMetodo(s) ?? 0
     const sinRetardo = ' (no incluye el retardo entre sonido e imagen de cada móvil)'
-    // El audio da su resolución (un paso de la envolvente, nominal), no un error calculado para el archivo (Kinema 1B).
+    // El audio y el pitido dan su resolución (nominal), no un error calculado para el archivo (Kinema 1B).
     if (s.metodo === 'audio' && s.audio) texto += `; calidad del pico ${n(s.audio.calidad, 1)}; resolución del audio 1/${Math.round(1 / precision)} s${sinRetardo}`
     if (s.metodo === 'pitido' && s.pitido) {
-      texto += `; calidad ${n(s.pitido.calidad, 1)}; móviles a ${n(s.pitido.distancia, 2)} m; precisión del audio ±${n(precision * 1000, 1)} ms${sinRetardo}`
+      texto += `; calidad ${n(s.pitido.calidad, 1)}; móviles a ${n(s.pitido.distancia, 2)} m; resolución del audio 1/${Math.round(1 / precision)} s${sinRetardo}`
     }
     if (s.metodo === 'reloj') texto += `; precisión ±${n(precision * 1000, 0)} ms`
     if (s.evento) {

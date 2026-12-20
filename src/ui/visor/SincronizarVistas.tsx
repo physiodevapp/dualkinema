@@ -139,17 +139,17 @@ export default function SincronizarVistas({ referencia, vista, onSincronia, marc
         {(s.metodo === 'pitido' || s.metodo === 'reloj') && precision !== null && (
           <>
             <dt className="text-texto-2">
-              Precisión <InfoGlosario id={s.metodo === 'pitido' ? 'pitido' : 'reloj-comun'} tema={s.metodo === 'pitido' ? 'el pitido de ida y vuelta' : 'el reloj común'} className="-my-1.5 align-middle" />
+              {s.metodo === 'pitido' ? 'Resolución' : 'Precisión'} <InfoGlosario id={s.metodo === 'pitido' ? 'pitido' : 'reloj-comun'} tema={s.metodo === 'pitido' ? 'el pitido de ida y vuelta' : 'el reloj común'} className="-my-1.5 align-middle" />
             </dt>
             <dd data-testid="incertidumbre-sincronia">
-              ± {fmt(precision * 1000, s.metodo === 'pitido' ? 1 : 0)} ms{s.metodo === 'pitido' && ' del audio'}
+              {s.metodo === 'pitido' ? `1/${Math.round(1 / precision)} s del audio` : `± ${fmt(precision * 1000, 0)} ms`}
             </dd>
           </>
         )}
       </dl>
       {(s.metodo === 'audio' || s.metodo === 'pitido') && (
         <p className="text-xs text-texto-2">
-          {s.metodo === 'audio' ? 'La resolución es la del audio' : 'La precisión es la del audio'}: no incluye el retardo entre el sonido y la imagen de cada móvil. {!s.evento && 'Compruébalo con un evento visual.'}
+          La resolución es la del audio: no incluye el retardo entre el sonido y la imagen de cada móvil. {!s.evento && 'Compruébalo con un evento visual.'}
         </p>
       )}
 

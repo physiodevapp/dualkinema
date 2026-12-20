@@ -278,7 +278,7 @@ describe('construirCsv con varias vistas: tiempo común', () => {
 
   it('por el pitido de ida y vuelta y por el reloj de una grabación doble (fase 4)', () => {
     const p = linea({ referencia: false, desfaseS: 0.009, sincronia: { metodo: 'pitido', pitido: { desfase: 0.009, calidad: 5.47, distancia: 1.98 } } })!
-    expect(p).toContain('método: pitido de ida y vuelta; calidad 5,5; móviles a 1,98 m; precisión del audio ±0,1 ms')
+    expect(p).toContain('método: pitido de ida y vuelta; calidad 5,5; móviles a 1,98 m; resolución del audio 1/10000 s (no incluye el retardo entre sonido e imagen de cada móvil)')
     expect(p).toContain('no incluye el retardo entre sonido e imagen')
     const r = linea({ referencia: false, desfaseS: -0.0006, sincronia: { metodo: 'reloj', reloj: { desfase: -0.0006, cota: 0.0381 } } })!
     expect(r).toContain('método: reloj común de los dos móviles; precisión ±38 ms')
