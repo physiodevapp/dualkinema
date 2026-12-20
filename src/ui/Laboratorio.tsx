@@ -21,6 +21,7 @@ import {
   type CamaraListada,
   type ModoExposicion,
 } from '../media/laboratorio'
+import { useVistaPrevia } from './useVistaPrevia'
 
 /*
  * Laboratorio (fase 4, paso 1; se abre con `?laboratorio`): qué da este móvil en Chrome antes de grabar con él. Un
@@ -70,12 +71,9 @@ export default function Laboratorio({ alAbrir }: { alAbrir: (archivo: File) => v
   const [archivo, setArchivo] = useState<File | null>(null)
   const [copiado, setCopiado] = useState(false)
   const cancelar = useRef<AbortController | null>(null)
-  const vista = useRef<HTMLVideoElement>(null)
   const [duracion] = useState(duracionDePrueba)
 
-  useEffect(() => {
-    if (vista.current) vista.current.srcObject = flujo
-  }, [flujo])
+  const vista = useVistaPrevia(flujo)
   // Al salir, no dejar la cámara abierta.
   useEffect(() => () => cancelar.current?.abort(), [])
 

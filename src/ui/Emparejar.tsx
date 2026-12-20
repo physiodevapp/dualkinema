@@ -46,6 +46,7 @@ import { useCodificador } from './useCodificador'
 import { useMicroExterno } from './useMicroExterno'
 import { usePantallaEncendida } from './usePantallaEncendida'
 import { textoPrevision, textoPrevisionOtro, usePrevisionFps } from './usePrevisionFps'
+import { useVistaPrevia } from './useVistaPrevia'
 
 /*
  * «Grabar con dos móviles» (fase 4, pasos 4b y 5; §4–5 de docs/plan-fase-4.md, D6 y D8): crear una sala (código y QR)
@@ -462,8 +463,8 @@ function EnSala({ codigo, alSalir, alAbrirDoble }: { codigo: string; alSalir: ()
   const codificador = useCodificador(calidad)
   // Vista previa para encuadrar (y para decirle al otro qué da la cámara); se reabre si Android la apaga.
   const { flujo, error: errorCamara } = useCamara(calidad)
+  const video = useVistaPrevia(flujo)
   const microExterno = useMicroExterno(flujo)
-  const video = useRef<HTMLVideoElement>(null)
   // Los pitidos de la cuenta atrás necesitan un contexto de audio creado tras un toque (norma de los navegadores).
   const [audio, setAudio] = useState<AudioContext | null>(null)
   const [grabando, setGrabando] = useState(false)
@@ -520,9 +521,6 @@ function EnSala({ codigo, alSalir, alAbrirDoble }: { codigo: string; alSalir: ()
   const distancia = useDistancia(sala, flujo, audio, ocupado)
   if (distancia.resultado !== miDistancia) setMiDistancia(distancia.resultado)
 
-  useEffect(() => {
-    if (video.current) video.current.srcObject = flujo
-  }, [flujo])
 
   // Lo que se dice del encuadre de los dos: al cambiar y, mientras algo falle, cada 10 s (quien se coloca no ve la pantalla).
   const encuadreOtro = sala.conexion === 'emparejado' ? (sala.otro?.estado?.encuadre ?? null) : null

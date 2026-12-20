@@ -1,4 +1,5 @@
 import { AudioSample, VideoSample, type AudioSampleSource, type VideoSampleSource } from 'mediabunny'
+import { VigiaFrames } from '../core/grabacion/corte'
 import { pasoDeReloj, type PasoDeReloj } from '../core/tiempo/relojes'
 
 /*
@@ -24,11 +25,8 @@ import { pasoDeReloj, type PasoDeReloj } from '../core/tiempo/relojes'
 export const PENDIENTES_MAXIMOS = 8
 /** Marcas recientes con que se calcula el paso entre relojes. */
 const MARCAS = 120
-/**
- * Sin frames de la cámara durante esto (ms) mientras se graba, la grabación se corta (y se guarda): Android pausa la
- * cámara de una app que pasa a segundo plano sin terminar la pista, y al volver seguía como si nada, con un hueco.
- */
-const SIN_FRAMES_MS = 2000
+/** Por qué se corta cuando faltan imágenes. */
+const SIN_IMAGEN = 'la cámara ha dejado de dar imagen (¿la app pasó a segundo plano?)'
 /** Una marca a menos de esto de su llegada está en el reloj de la página (ms); en otro reloj, la diferencia es enorme. */
 const MISMO_RELOJ_MS = 1000
 
@@ -106,8 +104,12 @@ export class Captura {
   private readonly pendientes = new Set<Promise<unknown>>()
   private origen: number | null = null
   private detenida = false
-  /** Llegada del último frame de vídeo (ms del reloj de la página) y el vigilante que la mira. */
-  private ultimoFrame = 0
+  /**
+   * Si faltan imágenes (`core/grabacion/corte.ts`): se mira cada frame al llegar y, por si no llega ninguno, un
+   * temporizador. Android pausa la cámara de una app que pasa a segundo plano sin terminar la pista, y al volver
+   * seguía como si nada, con un hueco.
+   */
+  private readonly vigia = new VigiaFrames()
   private vigilante: ReturnType<typeof setInterval> | null = null
   private readonly pistaVideo: MediaStreamTrack
   /** Fijados al empezar: el paso del reloj del vídeo y cómo se colocan los trozos. */
@@ -158,9 +160,9 @@ export class Captura {
     this.modo = paso ? 'captura' : 'llegada'
     this.pasoVideo = paso?.diferenciaMs ?? porLlegada ?? 0
     this.origen = origen
-    this.ultimoFrame = performance.now()
+    this.vigia.empezar(performance.now())
     this.vigilante = setInterval(() => {
-      if (performance.now() - this.ultimoFrame > SIN_FRAMES_MS) this.interrumpir('la cámara ha dejado de dar imagen (¿la app pasó a segundo plano?)')
+      if (this.vigia.sinFrames(performance.now())) this.interrumpir(SIN_IMAGEN)
     }, 500)
     // El paso es fijo durante la grabación: el `<video>` del aviso ya no hace falta, y en un aparato lento le quitaba
     // potencia al codificador (la tablet bajó a 6 fps con él abierto).
@@ -181,11 +183,15 @@ export class Captura {
   /** Android pausa la cámara (sin terminarla) al pasar la app a segundo plano. */
   private readonly alPausar = () => this.interrumpir('Android ha pausado la cámara (la app pasó a segundo plano)')
 
-  /** Corta la grabación en marcha (quien graba guarda lo grabado hasta aquí y lo dice); antes de empezar, nada. */
+  /**
+   * Corta la grabación en marcha (quien graba guarda lo grabado hasta aquí y lo dice); antes de empezar, nada. Desde
+   * aquí no entra nada más en el archivo (lo que llega después de un salto no se pega a lo de antes).
+   */
   private interrumpir(motivo: string) {
     if (this.origen === null || this.detenida) return
     if (this.vigilante) clearInterval(this.vigilante)
     this.vigilante = null
+    this.origen = null
     this.rechazar(new Error(motivo))
   }
 
@@ -208,10 +214,11 @@ export class Captura {
           break
         }
         const llegada = performance.now()
-        if (clase === 'video') this.ultimoFrame = llegada
         const marca = value.timestamp / 1000
-        if (clase === 'video') this.estimador.anotar(marca, llegada)
-        else this.audioEnPagina ??= Math.abs(llegada - marca) < MISMO_RELOJ_MS
+        if (clase === 'video') {
+          if (this.vigia.frame(marca, llegada)) this.interrumpir(SIN_IMAGEN)
+          this.estimador.anotar(marca, llegada)
+        } else this.audioEnPagina ??= Math.abs(llegada - marca) < MISMO_RELOJ_MS
         const t = this.origen === null ? -1 : (this.aPagina(marca, clase) - this.origen) / 1000
         if (t < 0 || this.enCola[clase] >= PENDIENTES_MAXIMOS) {
           value.close()
