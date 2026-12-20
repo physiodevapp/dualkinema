@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { after, before, beforeEach, describe, it } from 'node:test'
-import { asegurarVideos, SALTO } from './videos.mjs'
+import { asegurarVideos, FALTAN, SALTO } from './videos.mjs'
 import {
   abrirApp,
   abrirPestana,
@@ -661,6 +661,51 @@ describe('medida no válida por pérdida de seguimiento (Kinema 1B, paso 3)', ()
     await p.getByTestId('confirmar-descartar-si').click()
     await p.getByRole('button', { name: 'Cargar vídeo' }).waitFor({ timeout: 10000 })
     await esperarAlmacenes(p, (e) => e.sesiones.length === 0 && e.trayectorias.length === 0)
+  })
+})
+
+describe('medida no válida porque faltan imágenes (Kinema 1B, paso 4)', () => {
+  // «faltan»: 4 s sin imágenes entre los frames 59 y 60, y ángulo en todos los frames. Antes solo se contaban los frames
+  // sin ángulo, y un vídeo así salía «válido» (lo encontró Codex en producción con la página congelada al grabar).
+  let p
+  before(async () => {
+    ;({ p } = await seguirVideo(videos.faltan))
+    await esperarGuardado(p, videos.faltan.verdad.length)
+  })
+  after(() => p?.close())
+
+  it('el vídeo tiene el salto y todos los frames tienen ángulo', async () => {
+    const v = videos.faltan.verdad
+    assert.ok(Math.abs(v[FALTAN.antes + 1].t - v[FALTAN.antes].t - 1 / 30 - FALTAN.segundos) < 1e-6)
+    assert.match(await p.getByTestId('resumen-grafica').innerText(), /No válida: faltan imágenes: 4 s tras los 1,97 s \(máximo 0,5 s\)/)
+    assert.doesNotMatch(await p.getByTestId('resumen-grafica').innerText(), /sin valor/)
+  })
+
+  it('«Análisis» lo avisa; «Ir al hueco» lleva al último frame antes del salto', async () => {
+    await abrirPestana(p, 'analisis')
+    assert.match(await p.getByTestId('aviso-validez').innerText(), /Rodilla derecha: medida no válida/)
+    assert.match(await p.getByTestId('motivos-validez').innerText(), /faltan imágenes: 4 s tras los 1,97 s/)
+    await p.getByTestId('validez-ir').click()
+    await esperarQuieto(p)
+    assert.equal((await leerPosicion(p)).frame, FALTAN.antes + 1)
+  })
+
+  it('el CSV lo dice en la fila «validez»', async () => {
+    await abrirPestana(p, 'analisis')
+    const [descarga] = await Promise.all([p.waitForEvent('download'), p.getByTestId('panel-exportar').getByTestId('descargar-csv').click()])
+    const lineas = (await readFile(await descarga.path(), 'utf8')).replace(/^\uFEFF/, '').split('\r\n')
+    assert.equal(lineas[0], `# aviso;${AVISO_CLINICO}`)
+    assert.equal(lineas[1], '# validez;no válida: faltan imágenes: 4 s tras los 1,97 s (máximo 0,5 s)')
+  })
+
+  it('al reabrir el trabajo sigue sin ser válida', async () => {
+    await p.reload()
+    await p.getByTestId('sesion-guardada').waitFor()
+    await p.setInputFiles('input[type=file]', videos.faltan.ruta)
+    await p.getByRole('button', { name: 'Recuperar el trabajo' }).click({ timeout: 20000 })
+    await esperarQuieto(p)
+    await abrirPestana(p, 'analisis')
+    assert.match(await p.getByTestId('motivos-validez').innerText(), /faltan imágenes: 4 s tras los 1,97 s/)
   })
 })
 

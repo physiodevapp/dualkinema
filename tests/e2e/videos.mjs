@@ -85,6 +85,8 @@ async function generarNumerado(dir) {
 export const RODILLA = { ancho: 640, alto: 360, n: 120, huecos: [41, 81] }
 /** El vídeo `salto`: el frame 41 llega 4 pasos después del 40 (133 ms; el filtrado parte el tramo por encima de 2,5). */
 export const SALTO = { huecos: [41, 41, 41, 81], antes: 40, despues: 41 }
+/** El vídeo `faltan`: el frame 60 llega 4 s (120 pasos) después de lo que tocaba. */
+export const FALTAN = { huecos: Array(120).fill(60), antes: 59, segundos: 4 }
 /** Flexión real (grados) en el instante t: 0 → 90 → 0 en 4 s. */
 export const flexionEn = (t) => 45 * (1 - Math.cos((Math.PI * t) / 2))
 
@@ -285,6 +287,9 @@ export async function asegurarVideos() {
   if (!existsSync(join(dir, 'perdido.json'))) await generarRodilla(dir, 'perdido', VERDE, (t) => t > OCULTO_LARGO.desde && t < OCULTO_LARGO.hasta)
   // Kinema 1B, paso 4: un salto de 4 pasos (133 ms) entre los frames 40 y 41, por encima de los 2,5 que parten el filtrado.
   if (!existsSync(join(dir, 'salto.json'))) await generarRodilla(dir, 'salto', VERDE, () => false, { huecos: SALTO.huecos })
+  // Kinema 1B, paso 4: faltan 4 s de imágenes entre los frames 59 y 60 (una vuelta entera de la sentadilla: la pierna
+  // está igual a los dos lados y el seguimiento no se pierde). Todos los frames tienen ángulo.
+  if (!existsSync(join(dir, 'faltan.json'))) await generarRodilla(dir, 'faltan', VERDE, () => false, { huecos: FALTAN.huecos })
   // La pareja con audio (sincronía por audio), hecha de `verde` y `numerado25`.
   if (!existsSync(join(dir, 'numerado25Audio.json'))) await generarConAudio(dir)
   const leer = (nombre) => JSON.parse(readFileSync(join(dir, `${nombre}.json`), 'utf8'))
@@ -302,6 +307,8 @@ export async function asegurarVideos() {
     perdido: { ruta: join(dir, 'perdido.webm'), verdad: leer('perdido') },
     // Como `verde`, con un salto en el tiempo de 4 pasos entre los frames 40 y 41 (`SALTO`).
     salto: { ruta: join(dir, 'salto.webm'), verdad: leer('salto') },
+    // Como `verde`, sin 4 s de imágenes entre los frames 59 y 60 (`FALTAN`).
+    faltan: { ruta: join(dir, 'faltan.webm'), verdad: leer('faltan') },
     // Los mismos con un pitido en un instante conocido (`pitido`, s del contenedor): el de B, RETARDO_AUDIO_B después de su evento.
     verdeAudio: { ruta: join(dir, 'verdeAudio.webm'), ...leer('verdeAudio') },
     numerado25Audio: { ruta: join(dir, 'numerado25Audio.webm'), ...leer('numerado25Audio') },

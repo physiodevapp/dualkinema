@@ -57,6 +57,59 @@ describe('validez de un ángulo (Kinema 1B, paso 3)', () => {
     expect(v.irA).toBe(t[10])
   })
 
+  // Kinema 1B, paso 4: un vídeo que salta en el tiempo (la página se congeló al grabar, o faltan frames). Contar solo los
+  // frames sin ángulo dejaba pasar 3 s perdidos, con el pico de una sentadilla dentro, como «válida».
+  /** `n` frames a 30 fps con `extra` s más a partir del frame `en` (las imágenes que faltan). */
+  const conSalto = (n: number, en: number, extra: number) => tiempos(n).map((t, i) => (i >= en ? t + extra : t))
+
+  it('faltan 3 s de imágenes dentro de lo seguido: no válida, aunque todos los frames tengan ángulo', () => {
+    const t = conSalto(600, 270, 3)
+    const v = validarAngulo(t.map((x) => 45 + 40 * Math.sin(2 * Math.PI * 0.4 * x)), t, null)
+    expect(v.valida).toBe(false)
+    expect(v.motivos).toEqual([{ tipo: 'imagenes', segundos: expect.closeTo(3, 9), t: t[269] }])
+    expect(textoMotivo(v.motivos[0]!)).toBe('faltan imágenes: 3 s tras los 8,97 s (máximo 0,5 s)')
+    expect(textoValidez(v)).toBe('no válida: faltan imágenes: 3 s tras los 8,97 s (máximo 0,5 s)')
+    // Se va al último frame antes del salto.
+    expect(v.irA).toBe(t[269])
+  })
+
+  it('imágenes que faltan: 0,5 s vale y un poco más no; un frame que falta (133 ms entre dos) vale', () => {
+    const angulo = (t: number[]) => t.map((x) => 45 + 40 * Math.sin(2 * Math.PI * 0.4 * x))
+    const justo = conSalto(300, 150, 0.5)
+    expect(validarAngulo(angulo(justo), justo, null).motivos).toEqual([])
+    const pasado = conSalto(300, 150, 0.51)
+    expect(validarAngulo(angulo(pasado), pasado, null).motivos.map((m) => m.tipo)).toEqual(['imagenes'])
+    const movil = conSalto(300, 150, 0.1)
+    expect(validarAngulo(angulo(movil), movil, null).valida).toBe(true)
+  })
+
+  it('un salto fuera de lo seguido no invalida el ángulo', () => {
+    const t = conSalto(300, 20, 3)
+    const v = validarAngulo(sin(quieta(260), 0, 30), t, null)
+    expect(v.motivos).toEqual([])
+  })
+
+  it('un hueco del seguimiento pegado a imágenes que faltan cuenta entero (las dos cosas suman)', () => {
+    // 0,3 s sin imágenes justo después del frame 100 y 0,3 s (9 frames) sin ángulo a continuación: 0,6 s sin ángulo.
+    const t = conSalto(300, 101, 0.3)
+    const v = validarAngulo(sin(sentadilla(300), 101, 110), t, null)
+    expect(v.motivos).toEqual([{ tipo: 'hueco', segundos: expect.closeTo(0.6, 9), t: t[101] }])
+  })
+
+  it('un extremo junto a un salto en el tiempo no es válido (se va al otro lado); con un frame que falta, sí lo es', () => {
+    // El máximo de la sentadilla (frame 45) es el último antes de un salto de 0,2 s (6 pasos).
+    const valores = quieta(71)
+    const t = conSalto(91, 46, 0.2)
+    const v = validarAngulo(valores, t, null)
+    expect(v.valida).toBe(true)
+    expect(v.max).toEqual({ t: t[45], junto: true, causa: 'hueco' })
+    expect(v.irA).toBe(t[46])
+    expect(textoValidez(v)).toBe('válida, salvo el máximo (junto a un hueco, a lo no seguido o a imágenes que faltan)')
+    // Falta un frame (2 pasos, por debajo de los 2,5 que parten el filtrado): el extremo vale.
+    const uno = conSalto(91, 46, 1 / 30)
+    expect(validarAngulo(valores, uno, null).max?.junto).toBe(false)
+  })
+
   it('cobertura: con huecos cortos que suman más del 10 % de lo seguido, no válida', () => {
     let v = sentadilla(90)
     for (const d of [5, 20, 60, 75]) v = sin(v, d, d + 3) // 12 de 90 frames sin ángulo: 86,7 %
@@ -78,7 +131,7 @@ describe('validez de un ángulo (Kinema 1B, paso 3)', () => {
     expect(v.max?.causa).toBe('hueco')
     expect(v.min?.junto).toBe(false)
     expect(v.irA).not.toBeNull()
-    expect(textoValidez(v)).toBe('válida, salvo el máximo (junto a un hueco o a lo no seguido)')
+    expect(textoValidez(v)).toBe('válida, salvo el máximo (junto a un hueco, a lo no seguido o a imágenes que faltan)')
   })
 
   it('seguimiento parado a mitad de la bajada: el máximo, en el último frame seguido, no es válido', () => {
@@ -116,7 +169,7 @@ describe('validez de un ángulo (Kinema 1B, paso 3)', () => {
   it('con un extremo junto a un hueco y otro en el borde, el CSV dice los dos', () => {
     const v = validarAngulo(sin(sentadilla(91), 43, 48), tiempos(91), null)
     expect(textoValidez(v)).toBe(
-      'válida, salvo el máximo (junto a un hueco o a lo no seguido); el mínimo (en el borde del vídeo, con el ángulo aún cambiando)',
+      'válida, salvo el máximo (junto a un hueco, a lo no seguido o a imágenes que faltan); el mínimo (en el borde del vídeo, con el ángulo aún cambiando)',
     )
   })
 

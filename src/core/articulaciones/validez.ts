@@ -1,3 +1,4 @@
+import { SALTO_MAX_PASOS } from '../filtros/tramos'
 import type { CorteGrabacion } from '../grabacion/metadatos'
 
 /*
@@ -7,9 +8,13 @@ import type { CorteGrabacion } from '../grabacion/metadatos'
  *  - el vídeo va a menos de `FPS_MINIMOS`;
  *  - lo seguido dura menos de `DURACION_MINIMA_S`;
  *  - dentro de lo seguido (del primer al último frame con ángulo), menos de `COBERTURA_MINIMA` de los frames tienen ángulo,
- *    o hay un hueco de más de `HUECO_MAXIMO_S`. Lo interpolado cuenta como ángulo: solo se rellenan huecos de 0,2 s o menos;
- *  - un máximo o un mínimo junto a un frame sin ángulo (un hueco, o lo que queda sin seguir) puede no ser el de verdad:
- *    ese extremo no es válido. En el primer o el último frame del vídeo, solo es válido si el ángulo está quieto ahí
+ *    o falta el ángulo durante más de `HUECO_MAXIMO_S`. Lo interpolado cuenta como ángulo: solo se rellenan huecos de 0,2 s
+ *    o menos. Falta el ángulo entre dos frames con él durante su distancia menos un paso: por frames sin ángulo (un
+ *    «hueco» del seguimiento) o porque el vídeo salta en el tiempo («faltan imágenes»: la página se congeló al grabar, o
+ *    el móvil no guardó esos frames; Kinema 1B, paso 4: contar solo los frames sin ángulo dejaba pasar 3 s perdidos);
+ *  - un máximo o un mínimo junto a un frame sin ángulo (un hueco, o lo que queda sin seguir) o junto a un salto en el
+ *    tiempo de más de `SALTO_MAX_PASOS` (el mismo que parte el filtrado) puede no ser el de verdad: ese extremo no es
+ *    válido. En el primer o el último frame del vídeo, solo es válido si el ángulo está quieto ahí
  *    (cambia `BORDE_CAMBIO_MAXIMO` grados o menos en los `BORDE_VENTANA_S` pegados al borde): si aún cambia, el de verdad
  *    puede estar antes o después del vídeo (decidido por Edu el 19-12-2026).
  * No es una validación clínica: dice si hay datos suficientes para leer la medida, no si la medida es exacta.
@@ -39,6 +44,7 @@ export type MotivoInvalidez =
   | { readonly tipo: 'corta'; readonly segundos: number }
   | { readonly tipo: 'cobertura'; readonly fraccion: number }
   | { readonly tipo: 'hueco'; readonly segundos: number; /** Primer frame del hueco (s de vídeo). */ readonly t: number }
+  | { readonly tipo: 'imagenes'; readonly segundos: number; /** Último frame antes del salto (s de vídeo). */ readonly t: number }
   | { readonly tipo: 'ciclos'; readonly ciclos: number }
 
 export interface ValidezAngulo {
@@ -111,20 +117,28 @@ export function validarAngulo(valores: ArrayLike<number>, tiempos: ArrayLike<num
   if (duracion < DURACION_MINIMA_S - 1e-9) motivos.push({ tipo: 'corta', segundos: duracion })
   const fraccion = conValor / (ultimo - primero + 1)
   if (fraccion < COBERTURA_MINIMA) motivos.push({ tipo: 'cobertura', fraccion })
-  // El hueco más largo dentro de lo seguido: de su primer frame sin ángulo al siguiente con él.
+  // Lo más largo sin ángulo dentro de lo seguido, entre dos frames con él (`a` y `b`): su distancia menos un paso (con
+  // frames regulares, lo mismo que del primer frame sin ángulo al siguiente con él). Con frames sin ángulo en medio es un
+  // hueco del seguimiento (se va a su primer frame); sin ellos, faltan imágenes (se va al frame de antes del salto).
   let largo: { segundos: number; t: number } | null = null
-  for (let i = primero + 1; i <= ultimo; i++) {
-    if (hay(i) || !hay(i - 1)) continue
-    let j = i
-    while (j <= ultimo && !hay(j)) j++
-    const segundos = tiempos[j]! - tiempos[i]!
-    if (!largo || segundos > largo.segundos) largo = { segundos, t: tiempos[i]! }
-    i = j
+  let saltoLargo: { segundos: number; t: number } | null = null
+  for (let a = primero, b = primero + 1; b <= ultimo; b++) {
+    if (!hay(b)) continue
+    const segundos = tiempos[b]! - tiempos[a]! - paso
+    if (b > a + 1) {
+      if (!largo || segundos > largo.segundos) largo = { segundos, t: tiempos[a + 1]! }
+    } else if (!saltoLargo || segundos > saltoLargo.segundos) saltoLargo = { segundos, t: tiempos[a]! }
+    a = b
   }
   if (largo && largo.segundos > HUECO_MAXIMO_S + 1e-9) motivos.push({ tipo: 'hueco', ...largo })
+  if (saltoLargo && saltoLargo.segundos > HUECO_MAXIMO_S + 1e-9) motivos.push({ tipo: 'imagenes', ...saltoLargo })
 
-  // Un extremo junto a un frame sin ángulo; el frame vecino sin ángulo es adonde ir.
-  const vecinoSin = (i: number) => (i > 0 && !hay(i - 1) ? i - 1 : i < n - 1 && !hay(i + 1) ? i + 1 : -1)
+  // Un extremo junto a un frame sin ángulo, o junto a un salto en el tiempo (el de verdad puede estar en las imágenes que
+  // faltan); adonde ir: el frame vecino sin ángulo o el del otro lado del salto.
+  const saltoMax = SALTO_MAX_PASOS * paso
+  const salta = (i: number, j: number) => paso > 0 && Math.abs(tiempos[j]! - tiempos[i]!) > saltoMax + 1e-9
+  const vecinoSin = (i: number) =>
+    i > 0 && (!hay(i - 1) || salta(i, i - 1)) ? i - 1 : i < n - 1 && (!hay(i + 1) || salta(i, i + 1)) ? i + 1 : -1
   const vMax = vecinoSin(iMax)
   const vMin = vecinoSin(iMin)
   // En el primer o el último frame del vídeo: ¿está quieto el ángulo en la ventana pegada al borde? Un frame sin ángulo
@@ -141,8 +155,8 @@ export function validarAngulo(valores: ArrayLike<number>, tiempos: ArrayLike<num
     const causa: CausaExtremo | null = vecino >= 0 ? 'hueco' : enBordeSinQuieto(i) ? 'borde' : null
     return { t: tiempos[i]!, junto: causa !== null, causa }
   }
-  const hueco = motivos.find((m) => m.tipo === 'hueco')
-  const irA = hueco && hueco.tipo === 'hueco' ? hueco.t : vMax >= 0 ? tiempos[vMax]! : vMin >= 0 ? tiempos[vMin]! : null
+  const hueco = motivos.find((m) => m.tipo === 'hueco' || m.tipo === 'imagenes')
+  const irA = hueco && (hueco.tipo === 'hueco' || hueco.tipo === 'imagenes') ? hueco.t : vMax >= 0 ? tiempos[vMax]! : vMin >= 0 ? tiempos[vMin]! : null
   return {
     valida: motivos.length === 0,
     motivos,
@@ -174,6 +188,8 @@ export function textoMotivo(m: MotivoInvalidez): string {
       return `ángulo en el ${Math.floor(m.fraccion * 100)} % de los frames seguidos (mínimo ${Math.round(COBERTURA_MINIMA * 100)} %)`
     case 'hueco':
       return `hueco de ${num(m.segundos, 2)} s a los ${num(m.t, 2)} s (máximo ${num(HUECO_MAXIMO_S)} s)`
+    case 'imagenes':
+      return `faltan imágenes: ${num(m.segundos, 2)} s tras los ${num(m.t, 2)} s (máximo ${num(HUECO_MAXIMO_S)} s)`
     case 'ciclos':
       return `${m.ciclos} ciclo${m.ciclos === 1 ? '' : 's'} válido${m.ciclos === 1 ? '' : 's'} (mínimo ${CICLOS_MINIMOS})`
   }
@@ -194,6 +210,6 @@ export function textoValidez(v: ValidezAngulo): string {
 
 /** Por qué no vale un extremo, en pocas palabras (el CSV). */
 export const TEXTO_CAUSA: Record<CausaExtremo, string> = {
-  hueco: 'junto a un hueco o a lo no seguido',
+  hueco: 'junto a un hueco, a lo no seguido o a imágenes que faltan',
   borde: 'en el borde del vídeo, con el ángulo aún cambiando',
 }
