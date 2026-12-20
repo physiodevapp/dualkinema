@@ -87,6 +87,8 @@ export const RODILLA = { ancho: 640, alto: 360, n: 120, huecos: [41, 81] }
 export const SALTO = { huecos: [41, 41, 41, 81], antes: 40, despues: 41 }
 /** El vídeo `faltan`: el frame 60 llega 4 s (120 pasos) después de lo que tocaba. */
 export const FALTAN = { huecos: Array(120).fill(60), antes: 59, segundos: 4 }
+/** El vídeo `faltanPerdido`: como `faltan`, sin el gomet del tobillo en el frame 60, el primero tras el salto (en t = 6 s). */
+export const FALTAN_PERDIDO = { desde: 5.99, hasta: 6.01 }
 /** Flexión real (grados) en el instante t: 0 → 90 → 0 en 4 s. */
 export const flexionEn = (t) => 45 * (1 - Math.cos((Math.PI * t) / 2))
 
@@ -290,6 +292,11 @@ export async function asegurarVideos() {
   // Kinema 1B, paso 4: faltan 4 s de imágenes entre los frames 59 y 60 (una vuelta entera de la sentadilla: la pierna
   // está igual a los dos lados y el seguimiento no se pierde). Todos los frames tienen ángulo.
   if (!existsSync(join(dir, 'faltan.json'))) await generarRodilla(dir, 'faltan', VERDE, () => false, { huecos: FALTAN.huecos })
+  // Kinema 1B, paso 4 (ronda en 15ce9e0): lo mismo, pero el seguimiento pierde el primer frame tras el salto, como en el
+  // Android que se congeló: el motivo tiene que seguir siendo «faltan imágenes».
+  if (!existsSync(join(dir, 'faltanPerdido.json'))) {
+    await generarRodilla(dir, 'faltanPerdido', VERDE, (t) => t > FALTAN_PERDIDO.desde && t < FALTAN_PERDIDO.hasta, { huecos: FALTAN.huecos })
+  }
   // La pareja con audio (sincronía por audio), hecha de `verde` y `numerado25`.
   if (!existsSync(join(dir, 'numerado25Audio.json'))) await generarConAudio(dir)
   const leer = (nombre) => JSON.parse(readFileSync(join(dir, `${nombre}.json`), 'utf8'))
@@ -309,6 +316,8 @@ export async function asegurarVideos() {
     salto: { ruta: join(dir, 'salto.webm'), verdad: leer('salto') },
     // Como `verde`, sin 4 s de imágenes entre los frames 59 y 60 (`FALTAN`).
     faltan: { ruta: join(dir, 'faltan.webm'), verdad: leer('faltan') },
+    // Como `faltan`, sin el gomet del tobillo en el primer frame tras el salto (`FALTAN_PERDIDO`).
+    faltanPerdido: { ruta: join(dir, 'faltanPerdido.webm'), verdad: leer('faltanPerdido') },
     // Los mismos con un pitido en un instante conocido (`pitido`, s del contenedor): el de B, RETARDO_AUDIO_B después de su evento.
     verdeAudio: { ruta: join(dir, 'verdeAudio.webm'), ...leer('verdeAudio') },
     numerado25Audio: { ruta: join(dir, 'numerado25Audio.webm'), ...leer('numerado25Audio') },

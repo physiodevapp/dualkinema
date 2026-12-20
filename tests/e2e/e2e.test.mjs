@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { after, before, beforeEach, describe, it } from 'node:test'
-import { asegurarVideos, FALTAN, SALTO } from './videos.mjs'
+import { asegurarVideos, FALTAN, FALTAN_PERDIDO, SALTO } from './videos.mjs'
 import {
   abrirApp,
   abrirPestana,
@@ -706,6 +706,34 @@ describe('medida no válida porque faltan imágenes (Kinema 1B, paso 4)', () => 
     await esperarQuieto(p)
     await abrirPestana(p, 'analisis')
     assert.match(await p.getByTestId('motivos-validez').innerText(), /faltan imágenes: 4 s tras los 1,97 s/)
+  })
+})
+
+describe('faltan imágenes y el seguimiento pierde el frame de después del salto (Kinema 1B, paso 4)', () => {
+  // «faltanPerdido»: como «faltan», sin el gomet del tobillo en el primer frame tras el salto. En la ronda de 15ce9e0 se
+  // leía «hueco de 3,04 s» y, al remarcar ese frame, «faltan imágenes»: ahora el motivo y «Ir al hueco» son los mismos.
+  let p
+  before(async () => {
+    ;({ p } = await seguirVideo(videos.faltanPerdido))
+    await esperarGuardado(p, videos.faltanPerdido.verdad.length)
+  })
+  after(() => p?.close())
+
+  it('el primer frame tras el salto no tiene ángulo y el motivo es «faltan imágenes», sin «hueco»', async () => {
+    const v = videos.faltanPerdido.verdad
+    assert.ok(v[FALTAN.antes + 1].t > FALTAN_PERDIDO.desde && v[FALTAN.antes + 1].t < FALTAN_PERDIDO.hasta)
+    await irAFrame(p, FALTAN.antes + 1)
+    assert.equal(await p.getByTestId('angulo').innerText(), '—')
+    const resumen = await p.getByTestId('resumen-grafica').innerText()
+    assert.match(resumen, /No válida: faltan imágenes: 4 s tras los 1,97 s \(máximo 0,5 s\)/)
+    assert.doesNotMatch(resumen, /hueco/)
+  })
+
+  it('«Ir al hueco» lleva al último frame antes del salto, como sin perderlo', async () => {
+    await abrirPestana(p, 'analisis')
+    await p.getByTestId('validez-ir').click()
+    await esperarQuieto(p)
+    assert.equal((await leerPosicion(p)).frame, FALTAN.antes + 1)
   })
 })
 
