@@ -45,7 +45,7 @@ export default function AvisoValidez({ validez, que, onIr, onRepetir, onDescarta
       ) : (
         <>
           {[validez.max, validez.min].some((e) => e?.causa === 'hueco') && (
-            <p className="text-texto">Junto a un frame sin ángulo: el de verdad puede estar en el hueco. Corrígelo a mano o no uses ese valor.</p>
+            <p className="text-texto">Junto a un frame sin ángulo o a imágenes que faltan: el de verdad puede estar en el hueco. Corrígelo a mano o no uses ese valor.</p>
           )}
           {[validez.max, validez.min].some((e) => e?.causa === 'borde') && (
             <p className="text-texto" data-testid="extremo-borde">
