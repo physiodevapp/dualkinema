@@ -118,25 +118,42 @@ export function validarAngulo(valores: ArrayLike<number>, tiempos: ArrayLike<num
   const fraccion = conValor / (ultimo - primero + 1)
   if (fraccion < COBERTURA_MINIMA) motivos.push({ tipo: 'cobertura', fraccion })
   // Lo más largo sin ángulo dentro de lo seguido, entre dos frames con él (`a` y `b`): su distancia menos un paso (con
-  // frames regulares, lo mismo que del primer frame sin ángulo al siguiente con él). Con frames sin ángulo en medio es un
-  // hueco del seguimiento (se va a su primer frame); sin ellos, faltan imágenes (se va al frame de antes del salto).
-  let largo: { segundos: number; t: number } | null = null
-  let saltoLargo: { segundos: number; t: number } | null = null
+  // frames regulares, lo mismo que del primer frame sin ángulo al siguiente con él). De eso, lo que el vídeo salta en el
+  // tiempo (lo que pasa de un paso entre dos frames seguidos a más de `SALTO_MAX_PASOS`) son imágenes que faltan, y lo
+  // demás, frames sin ángulo. Si las imágenes que faltan pasan de `HUECO_MAXIMO_S`, el motivo es «faltan imágenes» (se va
+  // al frame de antes del salto mayor), aunque el seguimiento haya perdido también algún frame alrededor: remarcar no la
+  // salva, hay que repetir la toma (Kinema 1B, paso 4: con un frame perdido tras el salto se leía «hueco» y, al
+  // remarcarlo, cambiaba el motivo). Lo que quede sin ángulo aparte, si pasa también, es un «hueco». Si ninguna de las dos
+  // partes pasa sola pero juntas sí, es un «hueco» con todo el tiempo: la medida no vale igual.
+  const saltoMax = SALTO_MAX_PASOS * paso
+  const salta = (i: number, j: number) => paso > 0 && Math.abs(tiempos[j]! - tiempos[i]!) > saltoMax + 1e-9
+  const peor: { hueco?: { segundos: number; t: number }; imagenes?: { segundos: number; t: number } } = {}
+  const anotar = (tipo: 'hueco' | 'imagenes', segundos: number, t: number) => {
+    const antes = peor[tipo]
+    if (segundos > HUECO_MAXIMO_S + 1e-9 && (!antes || segundos > antes.segundos)) peor[tipo] = { segundos, t }
+  }
   for (let a = primero, b = primero + 1; b <= ultimo; b++) {
     if (!hay(b)) continue
-    const segundos = tiempos[b]! - tiempos[a]! - paso
-    if (b > a + 1) {
-      if (!largo || segundos > largo.segundos) largo = { segundos, t: tiempos[a + 1]! }
-    } else if (!saltoLargo || segundos > saltoLargo.segundos) saltoLargo = { segundos, t: tiempos[a]! }
+    const total = tiempos[b]! - tiempos[a]! - paso
+    let imagenes = 0
+    let mayor = a
+    for (let i = a; i < b; i++) {
+      if (!salta(i, i + 1)) continue
+      imagenes += tiempos[i + 1]! - tiempos[i]! - paso
+      if (tiempos[i + 1]! - tiempos[i]! > tiempos[mayor + 1]! - tiempos[mayor]!) mayor = i
+    }
+    if (imagenes > HUECO_MAXIMO_S + 1e-9) {
+      anotar('imagenes', imagenes, tiempos[mayor]!)
+      anotar('hueco', total - imagenes, tiempos[a + 1]!)
+    } else if (b > a + 1) anotar('hueco', total, tiempos[a + 1]!)
     a = b
   }
-  if (largo && largo.segundos > HUECO_MAXIMO_S + 1e-9) motivos.push({ tipo: 'hueco', ...largo })
-  if (saltoLargo && saltoLargo.segundos > HUECO_MAXIMO_S + 1e-9) motivos.push({ tipo: 'imagenes', ...saltoLargo })
+  // Primero las imágenes que faltan: es lo que hay que arreglar antes (repitiendo la toma), y adonde va «Ir al hueco».
+  if (peor.imagenes) motivos.push({ tipo: 'imagenes', ...peor.imagenes })
+  if (peor.hueco) motivos.push({ tipo: 'hueco', ...peor.hueco })
 
   // Un extremo junto a un frame sin ángulo, o junto a un salto en el tiempo (el de verdad puede estar en las imágenes que
   // faltan); adonde ir: el frame vecino sin ángulo o el del otro lado del salto.
-  const saltoMax = SALTO_MAX_PASOS * paso
-  const salta = (i: number, j: number) => paso > 0 && Math.abs(tiempos[j]! - tiempos[i]!) > saltoMax + 1e-9
   const vecinoSin = (i: number) =>
     i > 0 && (!hay(i - 1) || salta(i, i - 1)) ? i - 1 : i < n - 1 && (!hay(i + 1) || salta(i, i + 1)) ? i + 1 : -1
   const vMax = vecinoSin(iMax)
@@ -155,7 +172,7 @@ export function validarAngulo(valores: ArrayLike<number>, tiempos: ArrayLike<num
     const causa: CausaExtremo | null = vecino >= 0 ? 'hueco' : enBordeSinQuieto(i) ? 'borde' : null
     return { t: tiempos[i]!, junto: causa !== null, causa }
   }
-  const hueco = motivos.find((m) => m.tipo === 'hueco' || m.tipo === 'imagenes')
+  const hueco = motivos.find((m) => m.tipo === 'imagenes' || m.tipo === 'hueco')
   const irA = hueco && (hueco.tipo === 'hueco' || hueco.tipo === 'imagenes') ? hueco.t : vMax >= 0 ? tiempos[vMax]! : vMin >= 0 ? tiempos[vMin]! : null
   return {
     valida: motivos.length === 0,
