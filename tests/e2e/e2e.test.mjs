@@ -4946,6 +4946,38 @@ describe('grabar con este móvil (fase 4, paso 2)', () => {
     await p.waitForFunction(() => document.querySelector('[data-testid=grabar-camara]')?.textContent.includes(' fps · '), null, { timeout: 20000 })
   })
 
+  it('si la página se queda 3 s sin correr a mitad de una grabación (pantalla bloqueada), se corta y la vista previa sigue (Kinema 1B, paso 4)', async () => {
+    // Lo que se vio en la ronda del 20-12-2026: con la pantalla bloqueada, Android congela la página sin aviso «mute»;
+    // al volver, el MP4 tenía un salto de 3 s y la grabación no constaba como cortada, y la vista previa seguía quieta.
+    const enLista = await p.getByTestId('grabacion').count()
+    await p.getByTestId('grabar-empezar').click()
+    await p.getByTestId('grabar-parar').waitFor({ timeout: 20000 })
+    await p.waitForTimeout(1500)
+    // La página no corre durante 3 s (el `frozen` de CDP no congela una página visible en Chromium sin pantalla): al
+    // volver compiten el vigilante y el frame que llega después del salto.
+    await p.evaluate(() => {
+      const desde = performance.now()
+      while (performance.now() - desde < 3000) {
+        /* congelada */
+      }
+    })
+    await p.getByTestId('grabar-resultado').waitFor({ timeout: 30000 })
+    assert.match(await p.getByTestId('grabar-error').innerText(), /interrumpido.*se guarda lo grabado/)
+    assert.equal(await p.getByTestId('grabacion').count(), enLista + 1)
+    // Lo de después del salto no entra: el archivo acaba antes de congelarse (1,5 s grabando, con margen).
+    assert.ok(Number(await p.getByTestId('grabar-frames').innerText()) < 30 * 3)
+    // La vista previa vuelve a moverse aunque el navegador la haya pausado (lo hace con la página congelada).
+    const antes = await p.evaluate(() => {
+      const v = document.querySelector('[data-testid=grabar-vista]')
+      v.pause()
+      return v.currentTime
+    })
+    await p.waitForFunction((t) => {
+      const v = document.querySelector('[data-testid=grabar-vista]')
+      return !v.paused && v.currentTime > t + 0.3
+    }, antes, { timeout: 10000 })
+  })
+
   it('calibrar la cámara (paso 8): palmadas en el sonido, se marca el frame, se guarda y la grabadora lo descuenta', async () => {
     const enLista = await p.getByTestId('grabacion').count()
     await p.getByTestId('calibrar-empezar').click()

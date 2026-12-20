@@ -25,6 +25,7 @@ import { textoPrevision, usePrevisionFps } from './usePrevisionFps'
 import { useCodificador } from './useCodificador'
 import { useMicroExterno } from './useMicroExterno'
 import { usePantallaEncendida } from './usePantallaEncendida'
+import { useVistaPrevia } from './useVistaPrevia'
 
 /*
  * «Grabar con este móvil» (fase 4, paso 2; §1–2 de docs/plan-fase-4.md): vista previa de la cámara trasera, grabar y
@@ -96,7 +97,6 @@ export default function Grabar({ alAbrir, alAbrirDoble, alSalir }: Props) {
   const [disco, setDisco] = useState<Espacio | null>(null)
   const [aBorrar, setABorrar] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const vista = useRef<HTMLVideoElement>(null)
   const grabadoraRef = useRef<Grabadora | null>(null)
 
   const refrescar = useCallback(async () => {
@@ -127,9 +127,7 @@ export default function Grabar({ alAbrir, alAbrirDoble, alSalir }: Props) {
     void calidadInicial().then((c) => !elegida.current && !grabadoraRef.current && setCalidad(c))
   }, [])
 
-  useEffect(() => {
-    if (vista.current) vista.current.srcObject = flujo
-  }, [flujo])
+  const vista = useVistaPrevia(flujo)
 
   // Al salir a mitad de una grabación, se descarta.
   useEffect(() => () => void grabadoraRef.current?.cancelar(), [])
