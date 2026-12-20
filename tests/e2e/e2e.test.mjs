@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { after, before, beforeEach, describe, it } from 'node:test'
-import { asegurarVideos } from './videos.mjs'
+import { asegurarVideos, SALTO } from './videos.mjs'
 import {
   abrirApp,
   abrirPestana,
@@ -1406,6 +1406,56 @@ async function esperarCerosGuardados(p, ceros) {
     { timeout: 20000, polling: 200 },
   )
 }
+
+describe('velocidad y aceleración angulares tras un salto en el tiempo (Kinema 1B, paso 4)', () => {
+  // `salto`: el frame 41 llega 133 ms después del 40 (4 pasos). El filtrado parte ahí el tramo de cada gomet; la
+  // velocidad y la aceleración angulares no se derivan a través del salto. Antes de la corrección, todo lo que venía
+  // después seguía el spline del primer tramo: −2 °/s donde la real era +97 (la prueba de Codex en producción).
+  const acelReal = (t) => 45 * (Math.PI / 2) ** 2 * Math.cos((Math.PI * t) / 2)
+  let p
+  before(async () => {
+    ;({ p } = await seguirVideo(videos.salto))
+  })
+  after(() => p?.close())
+
+  it('en el visor: sin valor en los dos frames del salto y, a los dos lados, la real', async () => {
+    const verdad = videos.salto.verdad
+    assert.ok(verdad[SALTO.despues].t - verdad[SALTO.antes].t > 0.13, 'el vídeo tiene el salto')
+    for (const i of [SALTO.antes, SALTO.despues]) {
+      await irAFrame(p, i)
+      for (const id of ['velocidad-angular', 'aceleracion-angular']) assert.equal(await textoDe(p, id), '—', `${id}, frame ${i + 1}`)
+    }
+    for (const i of [10, 30, 50, 60, 81, 100, 110]) {
+      await irAFrame(p, i)
+      const v = await leerNumero(p, 'velocidad-angular')
+      assert.ok(Math.abs(v - velReal(verdad[i].t)) < 3, `frame ${i + 1}: ${v} °/s, real ${velReal(verdad[i].t).toFixed(1)} °/s`)
+      assert.equal(await leerNumero(p, 'rapida-velocidad'), v)
+    }
+  })
+
+  it('en el CSV: lo mismo (vacío en el salto, la real a los dos lados) y la medida sigue siendo válida', async () => {
+    const verdad = videos.salto.verdad
+    await esperarGuardado(p, verdad.length)
+    await abrirPestana(p, 'analisis')
+    await p.getByRole('slider', { name: 'Frecuencia de corte del filtro' }).fill('3')
+    const [descarga] = await Promise.all([p.waitForEvent('download'), p.getByTestId('panel-exportar').getByTestId('descargar-csv').click()])
+    const a = leerCsv(await readFile(await descarga.path(), 'utf8'))
+    const num = (fila, sufijo) => {
+      const celda = a.filas[fila][a.columnas.findIndex((c) => c.endsWith(sufijo))]
+      return celda === '' ? NaN : Number(celda.replace(',', '.'))
+    }
+    for (const i of [SALTO.antes, SALTO.despues]) {
+      assert.ok(Number.isNaN(num(i, '_vel_grados_s')), `velocidad, frame ${i + 1}`)
+      assert.ok(Number.isNaN(num(i, '_acel_grados_s2')), `aceleración, frame ${i + 1}`)
+    }
+    for (const i of [15, 30, 60, 90, 105]) {
+      const t = verdad[i].t
+      assert.ok(Math.abs(num(i, '_vel_grados_s') - velReal(t)) < 3, `frame ${i + 1}: ${num(i, '_vel_grados_s')} °/s, real ${velReal(t).toFixed(1)}`)
+      assert.ok(Math.abs(num(i, '_acel_grados_s2') - acelReal(t)) < 10, `frame ${i + 1}: ${num(i, '_acel_grados_s2')} °/s², real ${acelReal(t).toFixed(1)}`)
+    }
+    assert.ok(a.cabecera.some((l) => /^# validez;.*válida/.test(l) && !/no válida/.test(l)), a.cabecera.join('\n'))
+  })
+})
 
 describe('velocidad y aceleración angulares, velocidad de los marcadores', () => {
   // Aceleración real 45·(π/2)²·cos(πt/2) °/s². El tobillo gira a 120 px de la rodilla.

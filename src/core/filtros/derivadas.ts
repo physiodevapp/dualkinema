@@ -135,8 +135,11 @@ export function velocidadMarcador(f: TrayectoriaFiltrada, metrosPorPx: number | 
  * partir de las coordenadas filtradas de sus marcadores.
  *
  * Un tramo del ángulo son frames consecutivos en los que todos sus
- * marcadores tienen posición filtrada de un tramo no corto (la intersección
- * de sus tramos). En una rejilla uniforme de ese tramo se evalúa la posición
+ * marcadores tienen posición filtrada de un tramo no corto, y del **mismo**
+ * tramo de cada uno (la intersección de sus tramos): un salto en el tiempo
+ * parte el tramo del filtrado aunque cada marcador tenga posición a los dos
+ * lados, y el ángulo no se deriva a través de él (sin valor en los dos frames
+ * del borde). En una rejilla uniforme de ese tramo se evalúa la posición
  * filtrada de cada marcador (spline por su rejilla del filtrado: si los
  * tramos coinciden, son los mismos valores), se calcula el ángulo, se
  * desenrolla y se deriva.
@@ -182,7 +185,9 @@ export function derivadasAngulares(
       continue
     }
     let fin = i
-    while (fin + 1 < n && tramoDe.every((r) => r[fin + 1]! >= 0)) fin++
+    // El mismo tramo de cada marcador: con solo «tiene tramo», la racha cruzaba un salto en el tiempo y el spline del
+    // primer tramo extrapolaba en el segundo (Kinema 1B, paso 4: hasta 100 °/s de error, en el visor y en el CSV).
+    while (fin + 1 < n && tramoDe.every((r) => r[fin + 1]! === r[i]!)) fin++
     if (fin - i >= 2) {
       const ts: number[] = []
       for (let q = i; q <= fin; q++) ts.push(fs_[0]!.posiciones[q]!.t)

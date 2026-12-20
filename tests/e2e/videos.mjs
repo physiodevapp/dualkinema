@@ -83,6 +83,8 @@ async function generarNumerado(dir) {
 // --------------------------------------------------------------------- rodilla
 
 export const RODILLA = { ancho: 640, alto: 360, n: 120, huecos: [41, 81] }
+/** El vídeo `salto`: el frame 41 llega 4 pasos después del 40 (133 ms; el filtrado parte el tramo por encima de 2,5). */
+export const SALTO = { huecos: [41, 41, 41, 81], antes: 40, despues: 41 }
 /** Flexión real (grados) en el instante t: 0 → 90 → 0 en 4 s. */
 export const flexionEn = (t) => 45 * (1 - Math.cos((Math.PI * t) / 2))
 
@@ -101,11 +103,12 @@ function posiciones(t) {
  * Pierna color piel sobre un fondo gris con ruido y 3 gomets de color con
  * antialiasing (centros reales conocidos). `oculto(t)` tapa el tobillo.
  */
-async function generarRodilla(dir, nombre, color, oculto = () => false, { posicionesEn = posiciones, verdadEn = (t) => ({ flexion: flexionEn(t) }), fps } = {}) {
-  // Con `fps` (distinto del de los demás): constante, sin huecos, y 4 s como los otros.
+async function generarRodilla(dir, nombre, color, oculto = () => false, { posicionesEn = posiciones, verdadEn = (t) => ({ flexion: flexionEn(t) }), fps, huecos: otrosHuecos } = {}) {
+  // Con `fps` (distinto del de los demás): constante, sin huecos, y 4 s como los otros. Con `huecos`, esos en lugar de los
+  // de siempre (un índice repetido k veces da un salto de k + 1 pasos).
   const { ancho, alto } = RODILLA
   const n = fps ? Math.round(4 * fps) : RODILLA.n
-  const huecos = fps ? [] : RODILLA.huecos
+  const huecos = fps ? [] : (otrosHuecos ?? RODILLA.huecos)
   const tiempos = fps ? Array.from({ length: n }, (_, i) => i / fps) : tiemposDe(n, huecos)
   let semilla = 7
   const azar = () => ((semilla = (semilla * 1103515245 + 12345) % 2147483648) / 2147483648)
@@ -280,6 +283,8 @@ export async function asegurarVideos() {
   if (!existsSync(join(dir, 'frontal.json'))) await generarRodilla(dir, 'frontal', VERDE, () => false, { posicionesEn: posicionesFrontales, verdadEn: (t) => ({ fppa: valgoEn(t) }) })
   // Kinema 1B, paso 3: una pérdida de seguimiento que invalida la medida.
   if (!existsSync(join(dir, 'perdido.json'))) await generarRodilla(dir, 'perdido', VERDE, (t) => t > OCULTO_LARGO.desde && t < OCULTO_LARGO.hasta)
+  // Kinema 1B, paso 4: un salto de 4 pasos (133 ms) entre los frames 40 y 41, por encima de los 2,5 que parten el filtrado.
+  if (!existsSync(join(dir, 'salto.json'))) await generarRodilla(dir, 'salto', VERDE, () => false, { huecos: SALTO.huecos })
   // La pareja con audio (sincronía por audio), hecha de `verde` y `numerado25`.
   if (!existsSync(join(dir, 'numerado25Audio.json'))) await generarConAudio(dir)
   const leer = (nombre) => JSON.parse(readFileSync(join(dir, `${nombre}.json`), 'utf8'))
@@ -295,6 +300,8 @@ export async function asegurarVideos() {
     oculto: { ruta: join(dir, 'oculto.webm'), verdad: leer('oculto') },
     corto: { ruta: join(dir, 'corto.webm'), verdad: leer('corto') },
     perdido: { ruta: join(dir, 'perdido.webm'), verdad: leer('perdido') },
+    // Como `verde`, con un salto en el tiempo de 4 pasos entre los frames 40 y 41 (`SALTO`).
+    salto: { ruta: join(dir, 'salto.webm'), verdad: leer('salto') },
     // Los mismos con un pitido en un instante conocido (`pitido`, s del contenedor): el de B, RETARDO_AUDIO_B después de su evento.
     verdeAudio: { ruta: join(dir, 'verdeAudio.webm'), ...leer('verdeAudio') },
     numerado25Audio: { ruta: join(dir, 'numerado25Audio.webm'), ...leer('numerado25Audio') },
