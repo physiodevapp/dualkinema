@@ -111,7 +111,7 @@ export interface DatosExportacion {
 
 /**
  * Las filas de la cabecera sobre la sincronía de la vista: de dónde sale el desfase y con qué precisión. Por evento, sus
- * instantes; por audio, la calidad del pico y la precisión del audio (que no incluye el retardo entre sonido e imagen de
+ * instantes; por audio, la calidad del pico y la resolución del audio (que no incluye el retardo entre sonido e imagen de
  * cada móvil) y, si se comprobó con un evento visual, la comprobación aparte (el evento no dio el desfase). Lo movido a mano
  * sobre lo que dio el método, como «ajustada».
  */
@@ -137,7 +137,8 @@ function filasSincronia(x: SincronizacionExportada, n: (v: number, d: number) =>
   } else if (seComprueba(s)) {
     const precision = precisionDelMetodo(s) ?? 0
     const sinRetardo = ' (no incluye el retardo entre sonido e imagen de cada móvil)'
-    if (s.metodo === 'audio' && s.audio) texto += `; calidad del pico ${n(s.audio.calidad, 1)}; precisión del audio ±${n(precision * 1000, 1)} ms${sinRetardo}`
+    // El audio da su resolución (un paso de la envolvente, nominal), no un error calculado para el archivo (Kinema 1B).
+    if (s.metodo === 'audio' && s.audio) texto += `; calidad del pico ${n(s.audio.calidad, 1)}; resolución del audio 1/${Math.round(1 / precision)} s${sinRetardo}`
     if (s.metodo === 'pitido' && s.pitido) {
       texto += `; calidad ${n(s.pitido.calidad, 1)}; móviles a ${n(s.pitido.distancia, 2)} m; precisión del audio ±${n(precision * 1000, 1)} ms${sinRetardo}`
     }
